@@ -319,7 +319,7 @@ spec:
           securityContext:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          command: ['sh', '-c', "until nc -z {{ include "apisix.etcd.serviceHost" . }} {{ .Values.etcd.service.port }}; do echo waiting for etcd `date`; sleep 2; done;"]
+          command: ['sh', '-c', "until nc -z -w 2 {{ include "apisix.etcd.serviceHost" . }} {{ .Values.etcd.service.port }}; do echo waiting for etcd `date`; sleep 2; done;"]
         {{- end }}
         {{- if .Values.extraInitContainers }}
         {{- toYaml .Values.extraInitContainers | nindent 8 }}
