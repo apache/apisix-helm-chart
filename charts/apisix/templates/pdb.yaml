@@ -28,13 +28,28 @@ metadata:
   labels:
     {{- include "apisix.labels" . | nindent 4 }}
 spec:
-{{- $minAvailable := .Values.podDisruptionBudget.minAvailable }}
-{{- /* Keep the old top-level zero behavior; only a plane-local override opts into zero. */}}
+{{- $min := not (eq .Values.podDisruptionBudget.minAvailable nil) }}
+{{- $max := not (eq .Values.podDisruptionBudget.maxUnavailable nil) }}
 {{- $allowZero := get . "pdbAllowZero" | default false }}
-{{- if or $minAvailable (and $allowZero (eq (toString $minAvailable) "0")) }}
-  minAvailable: {{ $minAvailable }}
+{{- $legacyDefaults := and $min $max (eq (toString .Values.podDisruptionBudget.minAvailable) "90%") (eq (toString .Values.podDisruptionBudget.maxUnavailable) "1") }}
+{{- $legacyZeroFallback := and (not $allowZero) $min $max (eq (toString .Values.podDisruptionBudget.minAvailable) "0") }}
+{{- if and (eq $min $max) (not $legacyDefaults) (not $legacyZeroFallback) }}
+{{- fail "podDisruptionBudget requires exactly one of minAvailable and maxUnavailable (set the other to null)" }}
+{{- end }}
+{{- $value := ternary .Values.podDisruptionBudget.minAvailable .Values.podDisruptionBudget.maxUnavailable (or (and $min (not $legacyZeroFallback)) (and $min (not $max))) }}
+{{- if not (regexMatch "^[0-9]+%?$" (toString $value)) }}
+{{- fail "podDisruptionBudget must be a non-negative integer or percentage" }}
+{{- end }}
+{{- if and (kindIs "string" $value) (not (hasSuffix "%" $value)) }}
+{{- fail "podDisruptionBudget string values must be percentages; use an integer for counts" }}
+{{- end }}
+{{- if and (hasSuffix "%" (toString $value)) (gt (trimSuffix "%" (toString $value) | int) 100) }}
+{{- fail "podDisruptionBudget percentages must be at most 100%" }}
+{{- end }}
+{{- if or (and $min (not $legacyZeroFallback)) (and $min (not $max)) }}
+  minAvailable: {{ $value | toJson }}
 {{- else }}
-  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  maxUnavailable: {{ $value | toJson }}
 {{- end }}
   selector:
     matchLabels:
