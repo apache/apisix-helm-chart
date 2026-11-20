@@ -853,6 +853,9 @@ apisix:
     containerPort: 9091
     # -- Override the Metrics Service name. Set this to the existing Service name when composing an existing release.
     serviceName: ""
+    service:
+      # -- Metrics Service type
+      type: ClusterIP
 
   # -- Customize the list of APISIX plugins to enable. By default, APISIX's [default plugins](https://github.com/apache/apisix/blob/master/apisix/cli/config.lua#L196) are automatically used.
   plugins: []
