@@ -49,6 +49,21 @@ helm upgrade [RELEASE_NAME] [CHART] --install
 
 _See [helm upgrade](https://helm.sh/docs/helm/helm_upgrade/) for command documentation._
 
+### Listener port matching in 1.5.2
+
+Starting with chart 1.5.2, `config.listenerPortMatchMode` defaults to `off`, matching the
+APISIX Ingress Controller 2.2.0 default. This avoids adding `server_port` route predicates
+when a Kubernetes Service port differs from the port on which APISIX accepts traffic.
+
+If your routes rely on listener-port matching, set the mode before upgrading:
+
+```yaml
+config:
+  listenerPortMatchMode: auto
+```
+
+Use `explicit` when matching should apply only to explicitly referenced listeners.
+
 ### ServiceMonitor namespace in 1.5.1
 
 Starting with chart 1.5.1, an enabled ServiceMonitor defaults to the Helm release namespace
@@ -137,7 +152,7 @@ The same for container level, you need to set:
 | config.leaderElection.leaseDuration | string | `"15s"` |  |
 | config.leaderElection.renewDeadline | string | `"10s"` |  |
 | config.leaderElection.retryPeriod | string | `"2s"` |  |
-| config.listenerPortMatchMode | string | `"auto"` |  |
+| config.listenerPortMatchMode | string | `"off"` | Controls `server_port` route matching from Gateway listener ports. Supported values are `off`, `auto`, and `explicit`. |
 | config.logLevel | string | `"info"` |  |
 | config.metricsAddr | string | `":8080"` |  |
 | config.probeAddr | string | `":8081"` |  |
