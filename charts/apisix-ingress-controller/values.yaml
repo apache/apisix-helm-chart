@@ -48,6 +48,8 @@ deployment:
   # -- Add annotations to Apache APISIX ingress controller resource
   annotations: {}
   podAnnotations: {}
+  # -- Additional labels with string values for ingress controller Pods. Keys already used by the selector are ignored.
+  podLabels: {}
   # -- Set the [priorityClassName](https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/#pod-priority) for the ingress controller pods
   priorityClassName: ""
   replicas: 1
@@ -134,6 +136,14 @@ gatewayProxy:
   # -- Controls whether to create a default GatewayProxy custom resource.
   createDefault: false
 
+  # -- Name of the GatewayProxy that the IngressClass references, in the release namespace.
+  # Rendered once per chart with `tpl`. An unset name or one that renders to empty
+  # defaults to `<release name>-config` only with `createDefault: true`.
+  # With `createDefault: false`, an empty name omits the IngressClass parameters.
+  # Set a non-empty name with `createDefault: false` to reference a GatewayProxy
+  # created outside this chart, for example by the apisix chart.
+  name: ""
+
   # -- Configuration for the GatewayProxy provider connection
   provider:
     # -- Specifies the provider type for the GatewayProxy.
@@ -211,8 +221,8 @@ apisix:
 serviceMonitor:
   # -- Enable or disable ServiceMonitor
   enabled: false
-  # -- @param serviceMonitor.namespace Namespace in which to create the ServiceMonitor
-  namespace: "monitoring"
+  # -- @param serviceMonitor.namespace Namespace in which to create the ServiceMonitor. Leave empty to use the release namespace.
+  namespace: ""
   # -- @param serviceMonitor.interval Interval at which metrics should be scraped
   interval: 15s
   # -- @param serviceMonitor.labels ServiceMonitor extra labels

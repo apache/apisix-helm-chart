@@ -29,7 +29,7 @@ image:
   pullPolicy: IfNotPresent
   # -- Apache APISIX image tag
   # Overrides the image tag whose default is the chart appVersion.
-  tag: 3.19.0-ubuntu
+  tag: 3.21.0-ubuntu
 
 # -- set false to use `Deployment`, set true to use `DaemonSet`
 useDaemonSet: false
@@ -395,6 +395,9 @@ apisix:
   # Turn this option on if you want to be compatible with servlet when matching URI path.
   normalizeURILikeServlet: false
 
+  # -- (int) Max number of request headers plugins can read; headers past it are still forwarded upstream. 0 disables the limit. Unset uses the APISIX default (100). Requires APISIX 3.20.0+
+  maxRequestHeadersReadable: null
+
   # -- fine tune the parameters of LRU cache for some features like secret
   lru:
     secret:
@@ -406,6 +409,21 @@ apisix:
       neg_ttl: 60
       # -- Maximum number of cached negative (failed lookup) results
       neg_count: 512
+
+  # Encryption of SSL private keys and of sensitive plugin fields, such as the
+  # credentials of authentication plugins, before they are stored in etcd. Read
+  # "Changing the keyring of an existing release" in the README before you change
+  # the keyring of an existing installation.
+  dataEncryption:
+    # -- Encrypt sensitive plugin fields before storing them in etcd. APISIX encrypts SSL private keys with the keyring either way
+    enableEncryptFields: true
+    # -- Keys that encrypt and decrypt, each 16 or 32 bytes long, for example ASCII letters. APISIX encrypts with the first key and tries every key when decrypting. When this and `secretName` are both empty, APISIX uses its built-in keyring, which is public. Keys set here are stored in plain text in the APISIX ConfigMap; prefer `secretName`
+    keyring: []
+    # -- Name of an existing Secret that holds the keyring. Use it instead of `keyring`
+    secretName: ""
+    # -- Keys of the Secret `secretName` that hold the keyring, in keyring order
+    secretKeys:
+      - key1
 
   # -- Enable comprehensive request lifecycle tracing (SSL/SNI, rewrite, access, header_filter, body_filter, and log).
   # When disabled, OpenTelemetry collects only a single span per request.
@@ -534,12 +552,17 @@ apisix:
     servicePort: 9180
     # -- Admin API support CORS response headers
     cors: true
-    # -- Admin API credentials
+    # -- Admin API credentials.
+    # Leave `admin` and `viewer` empty to let the chart generate random keys. They are stored in
+    # the Secret `<fullname>-admin-credentials` and kept across upgrades. Tools that render the
+    # chart without access to the cluster (`helm template`, Argo CD) cannot keep generated keys;
+    # use `secretName` with them. The publicly known keys that chart versions before 3.0.0 used
+    # as defaults are rejected.
     credentials:
-      # -- Apache APISIX admin API admin role credentials
-      admin: edd1c9f034335f136f87ad84b625c8f1
-      # -- Apache APISIX admin API viewer role credentials
-      viewer: 4054f7cf07e344346cd3f287985e76a2
+      # -- Apache APISIX admin API admin role key. Leave empty to generate one.
+      admin: ""
+      # -- Apache APISIX admin API viewer role key. Leave empty to generate one.
+      viewer: ""
 
       # -- The APISIX Helm chart supports storing user credentials in a secret.
       # The secret needs to contain two keys, admin and viewer, with their respective values set.
@@ -867,6 +890,11 @@ etcd:
   # this etcd is based on bitnamilegacy/etcd helm chart and latest bitnami docker image, only for development and testing purposes,
   # if you want to use etcd in production, we recommend you to install etcd by yourself and use `externalEtcd` to connect it.
   enabled: true
+
+  # To use a custom StorageClass for the bundled etcd PVCs, uncomment and set:
+  # persistence:
+  #   storageClass: "my-storage-class"
+
   # -- docker image for built-in etcd
   image:
     registry: docker.io
@@ -887,22 +915,26 @@ etcd:
   # -- if etcd.enabled is true, set more values of bitnamilegacy/etcd helm chart
   auth:
     rbac:
-      # -- No authentication by default. Switch to enable RBAC authentication
+      # -- Require clients to authenticate to etcd. APISIX connects as root with the password from `rootPassword` or `existingSecret`; when both are empty, a password is generated into the Secret `<etcd fullname>`. For an existing release, read "Access to the bundled etcd" in the README first
       create: false
-      # -- root password for etcd. Requires etcd.auth.rbac.create to be true.
+      # -- Root password for etcd. Requires etcd.auth.rbac.create to be true
       rootPassword: ""
-    tls:
-      # -- enable etcd client certificate
-      enabled: false
-      # -- name of the secret contains etcd client cert
+      # -- Name of an existing Secret with the root password, used instead of rootPassword. Requires etcd.auth.rbac.create to be true
       existingSecret: ""
-      # -- etcd client cert filename using in etcd.auth.tls.existingSecret
+      # -- Key of existingSecret that holds the root password. The default is etcd-root-password
+      existingSecretPasswordKey: ""
+    tls:
+      # -- Enable TLS settings for the APISIX etcd connection. For external etcd, also use https:// endpoints in externalEtcd.host. Client certificates are optional.
+      enabled: false
+      # -- Secret containing the optional etcd client certificate and key. Mounted when TLS is enabled and the name is non-empty, including with fullCustomConfig. Required when certFilename and certKeyFilename are set.
+      existingSecret: ""
+      # -- Client certificate filename in existingSecret. Set together with certKeyFilename for mTLS; leave both empty for server-only TLS.
       certFilename: ""
-      # -- etcd client cert key filename using in etcd.auth.tls.existingSecret
+      # -- Client private key filename in existingSecret. Required when certFilename is set.
       certKeyFilename: ""
-      # -- whether to verify the etcd endpoint certificate when setup a TLS connection to etcd
+      # -- Whether to verify the etcd endpoint certificate when etcd.auth.tls.enabled is true.
       verify: true
-      # -- specify the TLS Server Name Indication extension, the ETCD endpoint hostname will be used when this setting is unset. Set it to a DNS name in the etcd certificate if the etcd endpoints are IP addresses, since IP SANs are not matched.
+      # -- TLS server name used when etcd.auth.tls.enabled is true. Omitted when empty so the endpoint hostname is used. For IP endpoints, set a DNS name covered by every endpoint certificate, since IP SANs are not matched.
       sni: ""
 
   # -- ref: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/#set-the-security-context-for-a-container
@@ -913,6 +945,29 @@ etcd:
   service:
     # -- etcd client service port
     port: 2379
+
+  networkPolicy:
+    # -- Accept etcd client connections from any pod. When false, only etcd's own pods and pods labelled `<etcd fullname>-client: "true"` can connect; the chart adds that label to the APISIX pods and to the jobs of the etcd chart below
+    allowExternal: false
+
+  # The jobs of the etcd chart connect to etcd too, so they carry the client label.
+  # The etcd chart renders templates in these labels, keys included. The chart
+  # refuses to render when none of these three jobs has the entry below, as with
+  # the values of chart 2.x under helm upgrade --reuse-values, so keep the entries.
+  preUpgradeJob:
+    # -- Labels of the pods of the etcd chart's pre-upgrade job
+    podLabels:
+      '{{ include "apisix.etcd.clientLabel" . }}': "true"
+  disasterRecovery:
+    cronjob:
+      # -- Labels of the pods of the etcd chart's snapshot job, used when etcd.disasterRecovery.enabled is true
+      podLabels:
+        '{{ include "apisix.etcd.clientLabel" . }}': "true"
+  defrag:
+    cronjob:
+      # -- Labels of the pods of the etcd chart's defragmentation job, used when etcd.defrag.enabled is true
+      podLabels:
+        '{{ include "apisix.etcd.clientLabel" . }}': "true"
 
   # -- Number of etcd replicas, only used when etcd.enabled is true
   replicaCount: 3
@@ -931,3 +986,19 @@ ingress-controller:
     # It requires APISIX version 3.17.0 or later to function correctly.
     # Ensure your cluster's APISIX deployment meets this version requirement before enabling.
     enabled: false
+  gatewayProxy:
+    # -- Name of the GatewayProxy for the bundled controller. The apisix chart creates it, with
+    # this release's Admin API Service and admin key, and the controller's IngressClass references
+    # it. Set `ingress-controller.gatewayProxy.createDefault: true` only if you want the controller
+    # chart to create its own GatewayProxy instead; its admin key must then match
+    # `apisix.admin.credentials`. Set it to `""` to leave the IngressClass without a GatewayProxy.
+    # It is rendered once with `tpl` in the controller chart's context; both charts reuse that name.
+    name: "{{ .Release.Name }}-config"
+    provider:
+      controlPlane:
+        auth:
+          adminKey:
+            # -- Admin key of the GatewayProxy that the controller chart creates when
+            # `createDefault` is true. There is no default; the GatewayProxy that the apisix
+            # chart creates gets this release's key automatically.
+            value: ""

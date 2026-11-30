@@ -43,13 +43,42 @@ _See [helm uninstall](https://helm.sh/docs/helm/helm_uninstall/) for command doc
 
 ## Upgrading Chart
 
-Chart 1.4.2 changes the default `config.listenerPortMatchMode` from `auto` to `off`, matching the APISIX Ingress Controller 2.2.0 default. This avoids adding `server_port` route predicates when Kubernetes Service ports differ from the ports on which APISIX accepts traffic. If your routes rely on listener-port matching, set `config.listenerPortMatchMode` to `auto` or `explicit` before upgrading.
-
 ```console
 helm upgrade [RELEASE_NAME] [CHART] --install
 ```
 
 _See [helm upgrade](https://helm.sh/docs/helm/helm_upgrade/) for command documentation._
+
+### Listener port matching in 1.5.2
+
+Starting with chart 1.5.2, `config.listenerPortMatchMode` defaults to `off`, matching the
+APISIX Ingress Controller 2.2.0 default. This avoids adding `server_port` route predicates
+when a Kubernetes Service port differs from the port on which APISIX accepts traffic.
+
+If your routes rely on listener-port matching, set the mode before upgrading:
+
+```yaml
+config:
+  listenerPortMatchMode: auto
+```
+
+Use `explicit` when matching should apply only to explicitly referenced listeners.
+
+### ServiceMonitor namespace in 1.5.1
+
+Starting with chart 1.5.1, an enabled ServiceMonitor defaults to the Helm release namespace
+instead of `monitoring`. The `serviceMonitor.namespace` option still supports an explicit namespace.
+
+If your Prometheus instance only discovers ServiceMonitors in `monitoring`, keep the previous
+placement by adding the following to your upgrade values:
+
+```yaml
+serviceMonitor:
+  namespace: monitoring
+```
+
+Alternatively, update the Prometheus ServiceMonitor namespace selector to include the Helm
+release namespace so that it can discover the ServiceMonitor in its new location.
 
 ## Configuration
 

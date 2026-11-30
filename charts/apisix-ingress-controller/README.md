@@ -43,13 +43,42 @@ _See [helm uninstall](https://helm.sh/docs/helm/helm_uninstall/) for command doc
 
 ## Upgrading Chart
 
-Chart 1.4.2 changes the default `config.listenerPortMatchMode` from `auto` to `off`, matching the APISIX Ingress Controller 2.2.0 default. This avoids adding `server_port` route predicates when Kubernetes Service ports differ from the ports on which APISIX accepts traffic. If your routes rely on listener-port matching, set `config.listenerPortMatchMode` to `auto` or `explicit` before upgrading.
-
 ```console
 helm upgrade [RELEASE_NAME] [CHART] --install
 ```
 
 _See [helm upgrade](https://helm.sh/docs/helm/helm_upgrade/) for command documentation._
+
+### Listener port matching in 1.5.2
+
+Starting with chart 1.5.2, `config.listenerPortMatchMode` defaults to `off`, matching the
+APISIX Ingress Controller 2.2.0 default. This avoids adding `server_port` route predicates
+when a Kubernetes Service port differs from the port on which APISIX accepts traffic.
+
+If your routes rely on listener-port matching, set the mode before upgrading:
+
+```yaml
+config:
+  listenerPortMatchMode: auto
+```
+
+Use `explicit` when matching should apply only to explicitly referenced listeners.
+
+### ServiceMonitor namespace in 1.5.1
+
+Starting with chart 1.5.1, an enabled ServiceMonitor defaults to the Helm release namespace
+instead of `monitoring`. The `serviceMonitor.namespace` option still supports an explicit namespace.
+
+If your Prometheus instance only discovers ServiceMonitors in `monitoring`, keep the previous
+placement by adding the following to your upgrade values:
+
+```yaml
+serviceMonitor:
+  namespace: monitoring
+```
+
+Alternatively, update the Prometheus ServiceMonitor namespace selector to include the Helm
+release namespace so that it can discover the ServiceMonitor in its new location.
 
 ## Configuration
 
@@ -141,6 +170,7 @@ The same for container level, you need to set:
 | deployment.imagePullSecrets | list | `[]` |  |
 | deployment.nodeSelector | object | `{}` |  |
 | deployment.podAnnotations | object | `{}` |  |
+| deployment.podLabels | object | `{}` | Additional labels with string values for ingress controller Pods. Keys already used by the selector are ignored. |
 | deployment.podSecurityContext | object | `{"fsGroup":2000}` | Set security context for the pod fsGroup: 2000 ensures containers can share Unix socket files via a common group. |
 | deployment.priorityClassName | string | `""` | Set the [priorityClassName](https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/#pod-priority) for the ingress controller pods |
 | deployment.replicas | int | `1` |  |
@@ -149,6 +179,7 @@ The same for container level, you need to set:
 | deployment.topologySpreadConstraints | list | `[]` | Topology Spread Constraints for pod assignment spread across your cluster among failure-domains ref: https://kubernetes.io/docs/concepts/workloads/pods/pod-topology-spread-constraints/#spread-constraints-for-pods |
 | fullnameOverride | string | `""` |  |
 | gatewayProxy.createDefault | bool | `false` | Controls whether to create a default GatewayProxy custom resource. |
+| gatewayProxy.name | string | `""` | Name of the GatewayProxy that the IngressClass references, in the release namespace. Rendered once per chart with `tpl`. An unset name or one that renders to empty defaults to `<release name>-config` only with `createDefault: true`. With `createDefault: false`, an empty name omits the IngressClass parameters. Set a non-empty name with `createDefault: false` to reference a GatewayProxy created outside this chart, for example by the apisix chart. |
 | gatewayProxy.pluginMetadata | object | `{}` | Global plugin metadata shared by all instances of the same plugin. |
 | gatewayProxy.plugins | list | `[]` | List of global plugins to be enabled on the GatewayProxy. |
 | gatewayProxy.provider | object | `{"controlPlane":{"auth":{"adminKey":{"value":"edd1c9f034335f136f87ad84b625c8f1","valueFrom":{}},"type":"AdminKey"},"endpoints":[],"service":{"name":"","port":9180}},"type":"ControlPlane"}` | Configuration for the GatewayProxy provider connection |
@@ -174,7 +205,7 @@ The same for container level, you need to set:
 | serviceMonitor.interval | string | `"15s"` | @param serviceMonitor.interval Interval at which metrics should be scraped |
 | serviceMonitor.labels | object | `{}` | @param serviceMonitor.labels ServiceMonitor extra labels |
 | serviceMonitor.metricRelabelings | object | `{}` | @param serviceMonitor.metricRelabelings MetricRelabelConfigs to apply to samples before ingestion. ref: https://prometheus.io/docs/prometheus/latest/configuration/configuration/#metric_relabel_configs |
-| serviceMonitor.namespace | string | `"monitoring"` | @param serviceMonitor.namespace Namespace in which to create the ServiceMonitor |
+| serviceMonitor.namespace | string | `""` | @param serviceMonitor.namespace Namespace in which to create the ServiceMonitor. Leave empty to use the release namespace. |
 | webhook.annotations | object | `{}` | Annotations for the ValidatingWebhookConfiguration, e.g. `cert-manager.io/inject-ca-from: <namespace>/<certificate>` so cert-manager's cainjector maintains the webhook caBundle. Only use CA injection with `certificate.provided: true` and `certificate.caBundle` unset; otherwise the injected CA replaces the chart-generated one and the webhook TLS handshake fails. |
 | webhook.certificate.provided | bool | `false` | Set to true if you want to provide your own certificate |
 | webhook.enabled | bool | `true` | Enable or disable admission webhook |
