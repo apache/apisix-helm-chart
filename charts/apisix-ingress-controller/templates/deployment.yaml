@@ -93,6 +93,11 @@ spec:
             port: {{ include "apisix-ingress-controller-manager.probePort" . }}
           initialDelaySeconds: 15
           periodSeconds: 20
+          # 1s (K8s default) is too tight for the Go control-plane: full ADC
+          # syncs / GC pauses occasionally push /healthz past the deadline,
+          # causing spurious probe failures (and even restarts after 3
+          # consecutive failures). 3s matches what most deployments use.
+          timeoutSeconds: 3
         name: manager
         readinessProbe:
           httpGet:
@@ -100,6 +105,7 @@ spec:
             port: {{ include "apisix-ingress-controller-manager.probePort" . }}
           initialDelaySeconds: 5
           periodSeconds: 10
+          timeoutSeconds: 3
         resources:
           {{- toYaml .Values.deployment.resources | nindent 10 }}
         securityContext:
@@ -137,6 +143,7 @@ spec:
             port: 3001
           initialDelaySeconds: 5
           periodSeconds: 5
+          timeoutSeconds: 3
         volumeMounts:
           - name: socket-volume
             mountPath: /sockets
