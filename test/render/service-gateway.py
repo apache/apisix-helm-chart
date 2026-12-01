@@ -24,6 +24,7 @@ import unittest
 import yaml
 
 CHART = Path(__file__).resolve().parents[2] / "charts/apisix"
+PORT_NAMES = ["apisix-gateway", "apisix-gateway-tls", "apisix-gateway-pp", "apisix-gateway-pp-tls"]
 
 
 class GatewayServiceTest(unittest.TestCase):
@@ -59,6 +60,16 @@ class GatewayServiceTest(unittest.TestCase):
                     self.assertEqual(spec["type"], service_type)
                     self.assertEqual("clusterIP" in spec, bool(ip))
                     self.assertEqual(spec.get("clusterIP"), ip or None)
+
+    def test_node_ports(self):
+        for service_type in ("NodePort", "LoadBalancer", "ClusterIP"):
+            for requested in ([30080, 30443, 30081, 30444], None, [None, "", 0, ""]):
+                with self.subTest(service_type=service_type, ports=requested):
+                    ports = {p["name"]: p for p in self.render(service_type, node_ports=requested)["ports"]}
+                    for name, fixed in zip(PORT_NAMES, requested or [None] * 4):
+                        expected = fixed if service_type != "ClusterIP" and fixed else None
+                        self.assertEqual("nodePort" in ports[name], expected is not None)
+                        self.assertEqual(ports[name].get("nodePort"), expected)
 
     def test_headless_service_type(self):
         self.assertEqual(self.render("ClusterIP", "None").get("clusterIP"), "None")
