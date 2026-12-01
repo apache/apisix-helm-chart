@@ -206,6 +206,8 @@ rbac:
 service:
   # -- Apache APISIX service type for user access itself
   type: NodePort
+  # -- Fixed gateway cluster IP. Empty lets Kubernetes allocate one; immutable after creation. "None" is only valid with type ClusterIP.
+  clusterIP: ""
   # -- Setting how the Service route external traffic.
   # If you want to keep the client source IP, you can set this to Local,
   # ref: https://kubernetes.io/docs/tasks/access-application-cluster/create-external-load-balancer/#preserving-the-client-source-ip

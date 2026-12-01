@@ -14,6 +14,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+{{- $setNodePorts := or (eq .Values.service.type "NodePort") (eq .Values.service.type "LoadBalancer") }}
+{{- if and $setNodePorts (eq .Values.service.clusterIP "None") }}
+{{- fail "service.clusterIP cannot be None for NodePort or LoadBalancer Services" }}
+{{- end }}
 apiVersion: v1
 kind: Service
 metadata:
@@ -28,7 +32,10 @@ metadata:
     app.kubernetes.io/service: apisix-gateway
 spec:
   type: {{ .Values.service.type }}
-  {{- if or (eq .Values.service.type "LoadBalancer") (eq .Values.service.type "NodePort") }}
+  {{- with .Values.service.clusterIP }}
+  clusterIP: {{ . | quote }}
+  {{- end }}
+  {{- if $setNodePorts }}
   externalTrafficPolicy: {{ .Values.service.externalTrafficPolicy }}
   {{- end }}
   {{- if eq .Values.service.type "LoadBalancer" }}
