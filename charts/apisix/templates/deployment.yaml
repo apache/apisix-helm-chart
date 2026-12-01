@@ -252,8 +252,9 @@ spec:
           {{- end }}
           {{- if .Values.apisix.customPlugins.enabled }}
           {{- range $plugin := .Values.apisix.customPlugins.plugins }}
+          {{- $configMap := $plugin.configMap | default dict }}
+          {{- if $configMap.name }}
           {{- range $mount := $plugin.configMap.mounts }}
-          {{- if ne $plugin.configMap.name "" }}
             - mountPath: {{ $mount.path }}
               name: plugin-{{ $plugin.configMap.name }}
               subPath: {{ $mount.key }}
@@ -331,7 +332,8 @@ spec:
         {{- end }}
         {{- if .Values.apisix.customPlugins.enabled }}
         {{- range $plugin := .Values.apisix.customPlugins.plugins }}
-        {{- if ne $plugin.configMap.name "" }}
+        {{- $configMap := $plugin.configMap | default dict }}
+        {{- if $configMap.name }}
         - name: plugin-{{ $plugin.configMap.name }}
           configMap:
             name: {{ $plugin.configMap.name }}

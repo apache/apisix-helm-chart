@@ -837,19 +837,20 @@ apisix:
     # -- List of Wasm plugins, each item with `name`, `priority` and `file` (path or URL of the wasm binary)
     plugins: []
 
-  # -- customPlugins allows you to mount your own HTTP plugins.
+  # -- Configure custom HTTP plugins from an image, extraVolumes, or a ConfigMap.
   customPlugins:
     # -- Whether to configure some custom plugins
     enabled: false
     # -- the lua_path that tells APISIX where it can find plugins,
     # note the last ';' is required.
     luaPath: "/opts/custom_plugins/?.lua"
+    # Custom plugin names are appended to a non-empty apisix.plugins list.
     plugins:
       # -- plugin name.
       - name: "plugin-name"
         # -- plugin attrs
         attrs: {}
-        # -- plugin codes can be saved inside configmap object.
+        # -- Optional ConfigMap containing plugin code. Omit when the code is in the image or mounted with extraVolumes.
         configMap:
           # -- name of configmap.
           name: "configmap-name"

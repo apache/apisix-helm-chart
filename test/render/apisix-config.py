@@ -71,6 +71,29 @@ class ApisixConfigTest(unittest.TestCase):
         }})
         self.assertIs(config["apisix"][KEY], False)
 
+    def test_plugin_configmaps(self):
+        mount = {"key": "plugin.lua", "path": "/opt/custom/apisix/plugins/mounted-plugin.lua"}
+        volume = {"name": "extra-code", "configMap": {"name": "extra-code"}}
+        extra_mount = {"name": "extra-code", "mountPath": "/opt/extra", "readOnly": True}
+        for fields in ({}, {"configMap": None}, {"configMap": {}}, {"configMap": {"name": ""}}):
+            with self.subTest(fields=fields):
+                config, pod = self.render({"plugins": ["proxy-rewrite"], "customPlugins": {
+                    "enabled": True, "luaPath": "/opt/custom/?.lua", "plugins": [
+                        {"name": "image-plugin", "attrs": {"enabled": True}, **fields},
+                        {"name": "mounted-plugin", "configMap": {"name": "code", "mounts": [mount]}},
+                    ],
+                }}, {"extraVolumes": [volume], "extraVolumeMounts": [extra_mount]})
+                mounts = next(c["volumeMounts"] for c in pod["containers"] if c["name"] == "apisix")
+                self.assertEqual(config["apisix"]["extra_lua_path"], "/opt/custom/?.lua;")
+                self.assertEqual(config["plugins"], ["proxy-rewrite", "image-plugin", "mounted-plugin"])
+                self.assertEqual(config["plugin_attr"]["image-plugin"], {"enabled": True})
+                self.assertEqual([v for v in pod["volumes"] if v["name"].startswith("plugin-")],
+                                 [{"name": "plugin-code", "configMap": {"name": "code"}}])
+                self.assertEqual([m for m in mounts if m["name"].startswith("plugin-")],
+                                 [{"name": "plugin-code", "mountPath": mount["path"], "subPath": mount["key"]}])
+                self.assertIn(volume, pod["volumes"])
+                self.assertIn(extra_mount, mounts)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

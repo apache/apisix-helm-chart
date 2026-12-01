@@ -630,12 +630,12 @@ keyring.
 | apisix.admin.port | int | `9180` | which port to use for Apache APISIX admin API |
 | apisix.admin.servicePort | int | `9180` | Service port to use for Apache APISIX admin API |
 | apisix.admin.type | string | `"ClusterIP"` | admin service type |
-| apisix.customPlugins | object | `{"enabled":false,"luaPath":"/opts/custom_plugins/?.lua","plugins":[{"attrs":{},"configMap":{"mounts":[{"key":"the-file-name","path":"mount-path"}],"name":"configmap-name"},"name":"plugin-name"}]}` | customPlugins allows you to mount your own HTTP plugins. |
+| apisix.customPlugins | object | `{"enabled":false,"luaPath":"/opts/custom_plugins/?.lua","plugins":[{"attrs":{},"configMap":{"mounts":[{"key":"the-file-name","path":"mount-path"}],"name":"configmap-name"},"name":"plugin-name"}]}` | Configure custom HTTP plugins from an image, extraVolumes, or a ConfigMap. |
 | apisix.customPlugins.enabled | bool | `false` | Whether to configure some custom plugins |
 | apisix.customPlugins.luaPath | string | `"/opts/custom_plugins/?.lua"` | the lua_path that tells APISIX where it can find plugins, note the last ';' is required. |
 | apisix.customPlugins.plugins[0] | object | `{"attrs":{},"configMap":{"mounts":[{"key":"the-file-name","path":"mount-path"}],"name":"configmap-name"},"name":"plugin-name"}` | plugin name. |
 | apisix.customPlugins.plugins[0].attrs | object | `{}` | plugin attrs |
-| apisix.customPlugins.plugins[0].configMap | object | `{"mounts":[{"key":"the-file-name","path":"mount-path"}],"name":"configmap-name"}` | plugin codes can be saved inside configmap object. |
+| apisix.customPlugins.plugins[0].configMap | object | `{"mounts":[{"key":"the-file-name","path":"mount-path"}],"name":"configmap-name"}` | Optional ConfigMap containing plugin code. Omit when the code is in the image or mounted with extraVolumes. |
 | apisix.customPlugins.plugins[0].configMap.mounts | list | `[{"key":"the-file-name","path":"mount-path"}]` | since keys in configmap is flat, mountPath allows to define the mount path, so that plugin codes can be mounted hierarchically. |
 | apisix.customPlugins.plugins[0].configMap.name | string | `"configmap-name"` | name of configmap. |
 | apisix.dataEncryption.enableEncryptFields | bool | `true` | Encrypt sensitive plugin fields before storing them in etcd. APISIX encrypts SSL private keys with the keyring either way |
