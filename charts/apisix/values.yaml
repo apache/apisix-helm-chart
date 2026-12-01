@@ -345,6 +345,9 @@ apisix:
   # -- When true, the upstream status is always written to the `X-APISIX-Upstream-Status` response header; when false, it is written only for 5xx responses
   showUpstreamStatusInResponseHeader: false
 
+  # -- (bool) Globally disable all upstream health checks. Unset uses the APISIX default (false). Requires APISIX 3.14.0+
+  disableUpstreamHealthcheck: null
+
   # -- PROXY Protocol configuration.
   proxyProtocol:
     # -- (int) The HTTP port that accepts the PROXY Protocol. It differs from `service.http` ports and `apisix.admin` port:
