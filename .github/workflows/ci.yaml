@@ -127,11 +127,24 @@ jobs:
       - name: Render tests (etcd access)
         run: test/render/etcd-access.sh
 
+      - name: Setup Python for gateway Service tests
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Render tests (gateway Service)
+        run: |
+          python3 -m pip install PyYAML
+          HELM_BIN="$HELM" python3 test/render/service-gateway.py
+
       - name: Create Kubernetes cluster
         uses: ./.github/actions/setup-kind
         with:
           version: v0.33.0
           image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+
+      - name: Validate gateway Services in Kubernetes
+        run: KUBE_SERVICE_TEST=1 HELM_BIN="$HELM" python3 test/render/service-gateway.py GatewayServiceTest.test_kubernetes_service
 
       - name: End-to-end tests
         run: test/e2e/admin-credentials.sh
