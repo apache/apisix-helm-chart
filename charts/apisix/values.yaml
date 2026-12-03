@@ -206,6 +206,8 @@ rbac:
 service:
   # -- Apache APISIX service type for user access itself
   type: NodePort
+  # -- Fixed gateway cluster IP. Empty lets Kubernetes allocate one; immutable after creation. "None" is only valid with type ClusterIP.
+  clusterIP: ""
   # -- Setting how the Service route external traffic.
   # If you want to keep the client source IP, you can set this to Local,
   # ref: https://kubernetes.io/docs/tasks/access-application-cluster/create-external-load-balancer/#preserving-the-client-source-ip
@@ -223,6 +225,8 @@ service:
     servicePort: 80
     # -- Container port APISIX listens on for HTTP traffic
     containerPort: 9080
+    # -- (int) Fixed HTTP nodePort for NodePort or LoadBalancer. Unset lets Kubernetes allocate one.
+    nodePort: null
     # -- (number) Bind the APISIX HTTP container port to a host port.
     hostPort:
     # -- Support multiple http ports, See [Configuration](https://github.com/apache/apisix/blob/0bc65ea9acd726f79f80ae0abd8f50b7eb172e3d/conf/config-default.yaml#L24)
@@ -236,7 +240,8 @@ service:
   tls:
     # -- Kubernetes service port for HTTPS traffic
     servicePort: 443
-    # nodePort: 4443
+    # -- (int) Fixed HTTPS nodePort for NodePort or LoadBalancer. Unset lets Kubernetes allocate one.
+    nodePort: null
 
   # -- Apache APISIX service settings for stream. L4 proxy (TCP/UDP)
   stream:
@@ -352,13 +357,13 @@ apisix:
     # requests. If you enable the PROXY Protocol, you must use this port to receive HTTP requests with it.
     # When set, the port is also exposed on the gateway Service.
     listenHttpPort:
-    # -- (int) The nodePort of the PROXY Protocol HTTP port, only used if service.type is NodePort.
+    # -- (int) The nodePort of the PROXY Protocol HTTP port, only used if service.type is NodePort or LoadBalancer.
     # If not set, a random port will be assigned by Kubernetes.
     listenHttpNodePort:
     # -- (int) The HTTPS port that accepts the PROXY Protocol.
     # When set, the port is also exposed on the gateway Service.
     listenHttpsPort:
-    # -- (int) The nodePort of the PROXY Protocol HTTPS port, only used if service.type is NodePort.
+    # -- (int) The nodePort of the PROXY Protocol HTTPS port, only used if service.type is NodePort or LoadBalancer.
     # If not set, a random port will be assigned by Kubernetes.
     listenHttpsNodePort:
     # -- Accept the PROXY Protocol on every service.stream.tcp port.

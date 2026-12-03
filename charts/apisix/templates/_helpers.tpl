@@ -547,6 +547,21 @@ that configmap.yaml renders for each role.
 {{- end -}}
 {{- end -}}
 
+{{/* Render a configured nodePort as an integer; nil, blanks and zero are unset. */}}
+{{- define "apisix.service.nodePort" -}}
+{{- if not (kindIs "invalid" .value) -}}
+{{- $port := .value | toString | trim -}}
+{{- if $port -}}
+{{- if not (regexMatch "^[0-9]+$" $port) -}}
+{{- fail (printf "%s must be an integer" .field) -}}
+{{- end -}}
+{{- if and .enabled (ne (atoi $port) 0) -}}
+nodePort: {{ atoi $port }}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
 {{/*
 The keys of the keyring that APISIX uses when none is configured. They are
 published in the APISIX source code, so data encrypted with them is not

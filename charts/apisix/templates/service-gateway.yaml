@@ -14,6 +14,23 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+{{- $setNodePorts := or (eq .Values.service.type "NodePort") (eq .Values.service.type "LoadBalancer") }}
+{{- $clusterIP := "" }}
+{{- if not (kindIs "invalid" .Values.service.clusterIP) }}
+{{- if not (kindIs "string" .Values.service.clusterIP) }}
+{{- fail "service.clusterIP must be a string" }}
+{{- end }}
+{{- $clusterIP = trim .Values.service.clusterIP }}
+{{- end }}
+{{- if and $clusterIP (eq .Values.service.type "ExternalName") }}
+{{- fail "service.clusterIP cannot be set for ExternalName Services" }}
+{{- end }}
+{{- if eq (lower $clusterIP) "none" }}
+{{- if ne .Values.service.type "ClusterIP" }}
+{{- fail "service.clusterIP cannot be None unless service.type is ClusterIP" }}
+{{- end }}
+{{- $clusterIP = "None" }}
+{{- end }}
 apiVersion: v1
 kind: Service
 metadata:
@@ -28,6 +45,9 @@ metadata:
     app.kubernetes.io/service: apisix-gateway
 spec:
   type: {{ .Values.service.type }}
+  {{- with $clusterIP }}
+  clusterIP: {{ . | quote }}
+  {{- end }}
   {{- if or (eq .Values.service.type "LoadBalancer") (eq .Values.service.type "NodePort") }}
   externalTrafficPolicy: {{ .Values.service.externalTrafficPolicy }}
   {{- end }}
@@ -53,9 +73,7 @@ spec:
   - name: apisix-gateway
     port: {{ .Values.service.http.servicePort }}
     targetPort: {{ .Values.service.http.containerPort }}
-  {{- if (and (eq .Values.service.type "NodePort") (not (empty .Values.service.http.nodePort))) }}
-    nodePort: {{ .Values.service.http.nodePort }}
-  {{- end }}
+  {{- include "apisix.service.nodePort" (dict "value" .Values.service.http.nodePort "field" "service.http.nodePort" "enabled" $setNodePorts) | nindent 4 }}
     protocol: TCP
   {{- end }}
   {{- range .Values.service.http.additionalContainerPorts }}
@@ -68,9 +86,7 @@ spec:
   - name: apisix-gateway-tls
     port: {{ .Values.service.tls.servicePort }}
     targetPort: {{ .Values.apisix.ssl.containerPort }}
-  {{- if (and (eq .Values.service.type "NodePort") (not (empty .Values.service.tls.nodePort))) }}
-    nodePort: {{ .Values.service.tls.nodePort }}
-  {{- end }}
+  {{- include "apisix.service.nodePort" (dict "value" .Values.service.tls.nodePort "field" "service.tls.nodePort" "enabled" $setNodePorts) | nindent 4 }}
     protocol: TCP
   {{- end }}
   {{- range .Values.apisix.ssl.additionalContainerPorts }}
@@ -82,18 +98,14 @@ spec:
   - name: apisix-gateway-pp
     port: {{ .Values.apisix.proxyProtocol.listenHttpPort }}
     targetPort: {{ .Values.apisix.proxyProtocol.listenHttpPort }}
-    {{- if (and (eq .Values.service.type "NodePort") (not (empty .Values.apisix.proxyProtocol.listenHttpNodePort))) }}
-    nodePort: {{ .Values.apisix.proxyProtocol.listenHttpNodePort }}
-    {{- end }}
+    {{- include "apisix.service.nodePort" (dict "value" .Values.apisix.proxyProtocol.listenHttpNodePort "field" "apisix.proxyProtocol.listenHttpNodePort" "enabled" $setNodePorts) | nindent 4 }}
     protocol: TCP
   {{- end }}
   {{- if .Values.apisix.proxyProtocol.listenHttpsPort }}
   - name: apisix-gateway-pp-tls
     port: {{ .Values.apisix.proxyProtocol.listenHttpsPort }}
     targetPort: {{ .Values.apisix.proxyProtocol.listenHttpsPort }}
-    {{- if (and (eq .Values.service.type "NodePort") (not (empty .Values.apisix.proxyProtocol.listenHttpsNodePort))) }}
-    nodePort: {{ .Values.apisix.proxyProtocol.listenHttpsNodePort }}
-    {{- end }}
+    {{- include "apisix.service.nodePort" (dict "value" .Values.apisix.proxyProtocol.listenHttpsNodePort "field" "apisix.proxyProtocol.listenHttpsNodePort" "enabled" $setNodePorts) | nindent 4 }}
     protocol: TCP
   {{- end }}
   {{- if and .Values.service.stream.enabled (or (gt (len .Values.service.stream.tcp) 0) (gt (len .Values.service.stream.udp) 0)) }}
