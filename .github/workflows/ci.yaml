@@ -127,6 +127,16 @@ jobs:
       - name: Render tests (etcd access)
         run: test/render/etcd-access.sh
 
+      - name: Setup Python for APISIX configuration tests
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Render tests (APISIX configuration)
+        run: |
+          python3 -m pip install PyYAML
+          HELM_BIN="$HELM" python3 test/render/apisix-config.py
+
       - name: Create Kubernetes cluster
         uses: ./.github/actions/setup-kind
         with:

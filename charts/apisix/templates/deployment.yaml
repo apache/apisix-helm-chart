@@ -252,11 +252,22 @@ spec:
           {{- end }}
           {{- if .Values.apisix.customPlugins.enabled }}
           {{- range $plugin := .Values.apisix.customPlugins.plugins }}
-          {{- $configMap := $plugin.configMap | default dict }}
-          {{- if $configMap.name }}
-          {{- range $mount := $plugin.configMap.mounts }}
+          {{- $configMap := $plugin.configMap }}
+          {{- if and (not (kindIs "invalid" $configMap)) (not (kindIs "map" $configMap)) }}
+          {{- fail "apisix.customPlugins.plugins[].configMap must be an object" }}
+          {{- end }}
+          {{- $configMap = $configMap | default dict }}
+          {{- $configMapName := "" }}
+          {{- if not (kindIs "invalid" $configMap.name) }}
+          {{- if not (kindIs "string" $configMap.name) }}
+          {{- fail "apisix.customPlugins.plugins[].configMap.name must be a string" }}
+          {{- end }}
+          {{- $configMapName = $configMap.name | trim }}
+          {{- end }}
+          {{- if $configMapName }}
+          {{- range $mount := $configMap.mounts }}
             - mountPath: {{ $mount.path }}
-              name: plugin-{{ $plugin.configMap.name }}
+              name: plugin-{{ $configMapName }}
               subPath: {{ $mount.key }}
           {{- end }}
           {{- end }}
@@ -332,11 +343,22 @@ spec:
         {{- end }}
         {{- if .Values.apisix.customPlugins.enabled }}
         {{- range $plugin := .Values.apisix.customPlugins.plugins }}
-        {{- $configMap := $plugin.configMap | default dict }}
-        {{- if $configMap.name }}
-        - name: plugin-{{ $plugin.configMap.name }}
+        {{- $configMap := $plugin.configMap }}
+        {{- if and (not (kindIs "invalid" $configMap)) (not (kindIs "map" $configMap)) }}
+        {{- fail "apisix.customPlugins.plugins[].configMap must be an object" }}
+        {{- end }}
+        {{- $configMap = $configMap | default dict }}
+        {{- $configMapName := "" }}
+        {{- if not (kindIs "invalid" $configMap.name) }}
+        {{- if not (kindIs "string" $configMap.name) }}
+        {{- fail "apisix.customPlugins.plugins[].configMap.name must be a string" }}
+        {{- end }}
+        {{- $configMapName = $configMap.name | trim }}
+        {{- end }}
+        {{- if $configMapName }}
+        - name: plugin-{{ $configMapName }}
           configMap:
-            name: {{ $plugin.configMap.name }}
+            name: {{ $configMapName | quote }}
         {{- end }}
         {{- end }}
         {{- end }}

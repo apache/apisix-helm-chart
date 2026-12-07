@@ -81,6 +81,9 @@ data:
       enable_server_tokens: {{ .Values.apisix.enableServerTokens }} # Whether the APISIX version number should be shown in Server header
       show_upstream_status_in_response_header: {{ .Values.apisix.showUpstreamStatusInResponseHeader }} # when true, all upstream statuses are written to `X-APISIX-Upstream-Status`; otherwise only 5xx codes
       {{- if not (kindIs "invalid" .Values.apisix.disableUpstreamHealthcheck) }}
+      {{- if not (kindIs "bool" .Values.apisix.disableUpstreamHealthcheck) }}
+      {{- fail "apisix.disableUpstreamHealthcheck must be a boolean" }}
+      {{- end }}
       disable_upstream_healthcheck: {{ .Values.apisix.disableUpstreamHealthcheck }}
       {{- end }}
 

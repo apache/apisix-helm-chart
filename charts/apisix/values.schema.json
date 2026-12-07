@@ -42,7 +42,7 @@
                 "type": "object"
               },
               "configMap": {
-                "type": "object",
+                "type": ["object", "null"],
                 "properties": {
                   "name": {
                     "type": "string",
