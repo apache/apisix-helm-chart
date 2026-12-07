@@ -149,6 +149,7 @@ The same for container level, you need to set:
 | deployment.adcContainer | object | `{"config":{"logLevel":"info"},"image":{"repository":"ghcr.io/api7/adc","tag":"0.27.1"}}` | Set adc sidecar container configuration |
 | deployment.affinity | object | `{}` |  |
 | deployment.annotations | object | `{}` | Add annotations to Apache APISIX ingress controller resource |
+| deployment.hostNetwork | bool | `false` | Enable hostNetwork for ingress controller pods. When enabled, dnsPolicy is automatically set to ClusterFirstWithHostNet. Note: manager (8080/8081/9443) and adc-server (3001) ports will bind directly to the host node. |
 | deployment.image.pullPolicy | string | `"IfNotPresent"` |  |
 | deployment.image.repository | string | `"apache/apisix-ingress-controller"` |  |
 | deployment.image.tag | string | `"2.2.0"` |  |

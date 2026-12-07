@@ -14,6 +14,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
+{{- if not (kindIs "bool" .Values.deployment.hostNetwork) }}
+{{- fail "deployment.hostNetwork must be a boolean" }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -43,6 +46,10 @@ spec:
         {{- $selectorLabels := include "apisix-ingress-controller-manager.selectorLabels" . | fromYaml }}
         {{- mergeOverwrite (dict) (.Values.deployment.podLabels | default dict) $selectorLabels | toYaml | nindent 8 }}
     spec:
+      {{- if .Values.deployment.hostNetwork }}
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      {{- end }}
       {{- with .Values.deployment.priorityClassName }}
       priorityClassName: {{ . }}
       {{- end }}
