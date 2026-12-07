@@ -126,6 +126,20 @@ jobs:
       - name: Render tests (etcd access)
         run: test/render/etcd-access.sh
 
+      - name: Install ConfigMap render test dependencies
+        run: |
+          python3 -m pip install PyYAML==6.0.3
+          curl -fsSLO https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v5.8.1/kustomize_v5.8.1_linux_amd64.tar.gz
+          echo "029a7f0f4e1932c52a0476cf02a0fd855c0bb85694b82c338fc648dcb53a819d  kustomize_v5.8.1_linux_amd64.tar.gz" | sha256sum -c
+          mkdir -p "$RUNNER_TEMP/kustomize"
+          tar -xzf kustomize_v5.8.1_linux_amd64.tar.gz -C "$RUNNER_TEMP/kustomize"
+          echo "$RUNNER_TEMP/kustomize" >> "$GITHUB_PATH"
+
+      - name: Render tests (ConfigMap whitespace)
+        env:
+          HELM_BIN: ${{ env.HELM }}
+        run: python3 test/render/configmap-whitespace.py
+
       - name: Create Kubernetes cluster
         uses: ./.github/actions/setup-kind
         with:

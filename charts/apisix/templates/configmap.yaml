@@ -46,6 +46,10 @@ data:
     {{ $key }}:
       {{- include "apisix.tplvalues.render" (dict "value" $value "context" $) | nindent 6 }}
     {{- end }}
+    {{- /* Helm 4 needs a terminator to preserve a final custom block scalar's trailing newline. */}}
+    {{- if semverCompare ">=4.0.0-0" .Capabilities.HelmVersion.Version }}
+    # End of custom configuration.
+    {{- end }}
     {{- else }}
     apisix:    # universal configurations
       {{- if not (eq (include "apisix.deployment.role" $) "control_plane") }}
@@ -138,7 +142,7 @@ data:
                                     # radixtree_host_uri: match route by host + uri(base on radixtree)
                                     # radixtree_uri_with_parameter: match route by uri with parameters
         ssl: 'radixtree_sni'        # radixtree_sni: match route by SNI(base on radixtree)
-      
+
       {{- $proxy_mode := "" }}
       {{- if and .Values.service.stream.enabled .Values.service.http.enabled }}
         {{- $proxy_mode = "http&stream" }}
@@ -216,10 +220,10 @@ data:
         port: {{ default "7085" (.Values.apisix.status.port | toString) }}
       {{- end}}
 
-      {{ if .Values.apisix.trustedAddresses }}
+      {{- if .Values.apisix.trustedAddresses }}
       trusted_addresses:
       {{- toYaml .Values.apisix.trustedAddresses | nindent 8 }}
-      {{ end }}
+      {{- end }}
 
     nginx_config:    # config for render the template to genarate nginx.conf
       error_log: "{{ .Values.apisix.nginx.logs.errorLog }}"
@@ -470,4 +474,3 @@ data:
         {{- end }}
       {{- end }}
       {{- end }}
-     
