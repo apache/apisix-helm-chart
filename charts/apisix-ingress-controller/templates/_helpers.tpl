@@ -39,6 +39,26 @@ If release name contains chart name it will be used as a full name.
 {{- end }}
 {{- end }}
 {{/*
+Name of the ServiceAccount to use. Preserve the release name for existing installations.
+*/}}
+{{- define "apisix-ingress-controller-manager.serviceAccountName" -}}
+{{- $name := "" -}}
+{{- if not (kindIs "invalid" .Values.serviceAccount.name) -}}
+{{- if not (kindIs "string" .Values.serviceAccount.name) -}}
+{{- fail "serviceAccount.name must be a string" -}}
+{{- end -}}
+{{- $name = trim .Values.serviceAccount.name -}}
+{{- end -}}
+{{- if $name -}}
+{{- $name -}}
+{{- else if .Values.serviceAccount.create -}}
+{{- .Release.Name -}}
+{{- else -}}
+{{- "default" -}}
+{{- end -}}
+{{- end }}
+
+{{/*
 Create chart name and version as used by the chart label.
 */}}
 {{- define "apisix-ingress-controller-manager.chart" -}}

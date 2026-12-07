@@ -26,7 +26,7 @@ roleRef:
   name: {{ .Release.Name }}-apisix-ingress-manager-role
 subjects:
 - kind: ServiceAccount
-  name: {{ .Release.Name }}
+  name: {{ include "apisix-ingress-controller-manager.serviceAccountName" . | toYaml }}
   namespace: {{ .Release.Namespace }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -39,5 +39,5 @@ roleRef:
   name: {{ .Release.Name }}-apisix-ingress-metrics-auth-role
 subjects:
 - kind: ServiceAccount
-  name: {{ .Release.Name }}
+  name: {{ include "apisix-ingress-controller-manager.serviceAccountName" . | toYaml }}
   namespace: {{ .Release.Namespace }}

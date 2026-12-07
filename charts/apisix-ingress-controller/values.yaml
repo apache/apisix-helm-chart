@@ -23,6 +23,14 @@ nameOverride: ""
 
 fullnameOverride: ""
 
+serviceAccount:
+  # -- Whether a ServiceAccount should be created for the ingress controller
+  create: true
+  # -- Annotations to add to the ServiceAccount
+  annotations: {}
+  # -- Name of the ServiceAccount to use. If not set and create is true, defaults to the release name.
+  name: ""
+
 # -- Override default labels assigned to Apache APISIX ingress controller resource
 labelsOverride: {}
 # labelsOverride:
