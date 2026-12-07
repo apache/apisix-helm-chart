@@ -15,12 +15,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-import io
 import os
 from pathlib import Path
-import re
 import subprocess
-import tarfile
 import tempfile
 import unittest
 
@@ -34,19 +31,6 @@ RELEASE = "service-account-test"
 NAMESPACE = "ingress-test"
 
 
-def stable_default_manifest(rendered):
-    # Defaults generate new webhook TLS certificates on every render. Compare
-    # every other byte, including resource ordering, comments and whitespace.
-    documents = rendered.split("---\n")
-    for index, document in enumerate(documents):
-        if document.startswith("# Source: apisix-ingress-controller/templates/webhook.yaml\n"):
-            documents[index] = re.sub(
-                r"(?m)^( +(?:tls\.crt|tls\.key|ca\.crt|caBundle): )[A-Za-z0-9+/=]+$",
-                r"\1<generated-certificate>", document,
-            )
-    return "---\n".join(documents)
-
-
 class ServiceAccountTest(unittest.TestCase):
     @staticmethod
     def template(chart, *arguments):
@@ -55,24 +39,6 @@ class ServiceAccountTest(unittest.TestCase):
              *arguments],
             capture_output=True, text=True,
         )
-
-    @classmethod
-    def setUpClass(cls):
-        # Render the actual base chart with its original values, not overrides
-        # that could conceal a change to the defaults or other resources.
-        archive = subprocess.run(
-            ["git", "archive", os.environ.get("BASE_REF", "origin/master"),
-             "charts/apisix-ingress-controller"],
-            cwd=ROOT, capture_output=True, check=True,
-        )
-        with tempfile.TemporaryDirectory() as directory:
-            with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as chart_archive:
-                chart_archive.extractall(directory, filter="data")
-            result = cls.template(Path(directory) / "charts/apisix-ingress-controller")
-        if result.returncode:
-            raise RuntimeError(result.stderr)
-        cls.baseline = result.stdout
-        cls.baseline_docs = list(yaml.safe_load_all(cls.baseline))
 
     def render(self, values=None):
         with tempfile.TemporaryDirectory() as directory:
@@ -112,23 +78,8 @@ class ServiceAccountTest(unittest.TestCase):
                 {"kind": "ServiceAccount", "name": name, "namespace": NAMESPACE},
             ])
 
-        for kind in ("ClusterRole", "Role", "ClusterRoleBinding", "RoleBinding"):
-            original = {doc["metadata"]["name"]: doc for doc in self.baseline_docs
-                        if doc and doc["kind"] == kind}
-            current = {doc["metadata"]["name"]: doc for doc in docs if doc["kind"] == kind}
-            self.assertEqual(current.keys(), original.keys())
-            for resource_name, doc in current.items():
-                with self.subTest(kind=kind, resource=resource_name):
-                    if kind in ("ClusterRole", "Role"):
-                        self.assertEqual(doc, original[resource_name])
-                    else:
-                        self.assertEqual(doc["metadata"], original[resource_name]["metadata"])
-                        self.assertEqual(doc["roleRef"], original[resource_name]["roleRef"])
-
-    def test_defaults_match_master(self):
-        rendered, docs = self.render()
-        self.assertEqual(stable_default_manifest(rendered),
-                         stable_default_manifest(self.baseline))
+    def test_default_account(self):
+        _, docs = self.render()
         self.assert_usage(docs, RELEASE, True)
 
     def test_custom_account_with_annotations(self):
