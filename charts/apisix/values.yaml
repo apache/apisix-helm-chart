@@ -146,6 +146,8 @@ extraInitContainers: []
 #   command: ['sh', '-c', "until nslookup myservice.$(cat /var/run/secrets/kubernetes.io/serviceaccount/namespace).svc.cluster.local; do echo waiting for myservice; sleep 2; done"]
 
 # -- Additional `containers`, See [Kubernetes containers](https://kubernetes.io/docs/concepts/containers/) for the detail.
+# Rendered through `tpl`, so entries can reference other values (e.g. `{{ .Values.image.repository }}`) and built-in objects (e.g. `{{ .Release.Name }}`).
+# Escape literal `{{ }}` in commands or arguments using Go template rules (e.g. `{{ "{{ ... }}" }}`).
 extraContainers: []
 
 initContainer:

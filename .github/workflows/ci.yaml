@@ -139,7 +139,7 @@ jobs:
         run: test/e2e/etcd-access.sh
 
   data-encryption:
-    name: Data encryption (Helm ${{ matrix.helm }})
+    name: Data encryption and extra containers (Helm ${{ matrix.helm }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -173,6 +173,11 @@ jobs:
 
       - name: Render tests
         run: test/render/data-encryption.sh
+
+      - name: Render tests (extra containers)
+        run: |
+          python3 -m pip install PyYAML==6.0.2
+          python3 test/render/extra-containers.py
 
       - name: Create Kubernetes cluster
         uses: ./.github/actions/setup-kind
