@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: APISIX ingress controller deployment
+templates:
+  - "*.yaml"
+release:
+  name: ingress-test
+tests:
+  - it: renders one replica by default
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 1
+  - it: uses the release name as the service account
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: ingress-test
+  - it: exposes the webhook port when enabled
+    template: deployment.yaml
+    set:
+      webhook.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].ports
+          content:
+            name: webhook
+            containerPort: 9443
+            protocol: TCP
