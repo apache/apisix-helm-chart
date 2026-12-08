@@ -31,7 +31,6 @@ jobs:
               --workdir /workdir/charts/apisix \
               quay.io/helmpack/chart-testing:v3.13.0 sh -c 'helm dependency update \
                && cd ../.. \
-               && python3 test/render/gatewayproxy-name.py \
                && helm repo add bitnami https://charts.bitnami.com/bitnami \
                && helm repo add apisix https://apache.github.io/apisix-helm-chart \
                && ct lint \
@@ -120,12 +119,6 @@ jobs:
           "$HELM" repo add apisix https://apache.github.io/apisix-helm-chart
           "$HELM" dependency build charts/apisix
 
-      - name: Render tests
-        run: test/render/admin-credentials.sh
-
-      - name: Render tests (etcd access)
-        run: test/render/etcd-access.sh
-
       - name: Create Kubernetes cluster
         uses: ./.github/actions/setup-kind
         with:
@@ -170,9 +163,6 @@ jobs:
           "$HELM" repo add bitnami https://charts.bitnami.com/bitnami
           "$HELM" repo add apisix https://apache.github.io/apisix-helm-chart
           "$HELM" dependency build charts/apisix
-
-      - name: Render tests
-        run: test/render/data-encryption.sh
 
       - name: Create Kubernetes cluster
         uses: ./.github/actions/setup-kind

@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+# Supply the exact old coalesced custom map and call the unchanged production validator.
+# A normal values overlay cannot delete a default map key while adding a custom one.
+extraDeploy:
+  - |
+    {{- $labels := dict "apisix-etcd-client" "true" -}}
+    {{- $_ := set .Values.etcd.preUpgradeJob "podLabels" $labels -}}
+    {{- $_ := set .Subcharts.etcd.Values.preUpgradeJob "podLabels" $labels -}}
+    {{- include "apisix.etcd.validate" . -}}

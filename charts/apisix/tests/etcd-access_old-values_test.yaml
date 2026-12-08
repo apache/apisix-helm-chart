@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: etcd access old-values
+templates:
+  - extra-list.yaml
+values:
+  - etcd-access/render-values.yaml
+release:
+  name: apisix
+  namespace: demo
+tests:
+  - it: old reused values with custom team label still fail
+    values:
+      - etcd-access/old-reused-values.yaml
+      - etcd-access/old-custom-labels.yaml
+    asserts:
+      - failedTemplate:
+          errorPattern: None of the podLabels of the etcd chart's jobs
+        template: extra-list.yaml
+  - it: old reused values with manually rendered client label still fail
+    values:
+      - etcd-access/old-reused-values.yaml
+      - etcd-access/old-rendered-client-label.yaml
+    asserts:
+      - failedTemplate:
+          errorPattern: None of the podLabels of the etcd chart's jobs
+        template: extra-list.yaml

@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
+# Null removes the new map during Helm coalescing, as with reused 3.0.0 values.
+apisix:
+  dataEncryption: null

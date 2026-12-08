@@ -28,3 +28,34 @@ tests:
             name: webhook
             containerPort: 9443
             protocol: TCP
+  - it: omits the webhook port and certificate mounts when disabled
+    template: deployment.yaml
+    set:
+      webhook.enabled: false
+    asserts:
+      - contains:
+          path: spec.template.spec.containers
+          content:
+            name: manager
+          any: true
+          count: 1
+      - notContains:
+          path: spec.template.spec.containers[?(@.name == "manager")].ports
+          content:
+            name: webhook
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[?(@.name == "manager")].ports
+          content:
+            containerPort: 9443
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[?(@.name == "manager")].volumeMounts
+          content:
+            name: webhook-certs
+          any: true
+      - notContains:
+          path: spec.template.spec.volumes
+          content:
+            name: webhook-certs
+          any: true
