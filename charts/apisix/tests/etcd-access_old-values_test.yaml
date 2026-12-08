@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 suite: etcd access old-values
 templates:
-  - extra-list.yaml
+  - "*.yaml"
 values:
   - etcd-access/render-values.yaml
 release:
@@ -15,7 +15,6 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: None of the podLabels of the etcd chart's jobs
-        template: extra-list.yaml
   - it: old reused values with manually rendered client label still fail
     values:
       - etcd-access/old-reused-values.yaml
@@ -23,4 +22,3 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: None of the podLabels of the etcd chart's jobs
-        template: extra-list.yaml
