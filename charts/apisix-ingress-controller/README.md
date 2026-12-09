@@ -49,6 +49,16 @@ helm upgrade [RELEASE_NAME] [CHART] --install
 
 _See [helm upgrade](https://helm.sh/docs/helm/helm_upgrade/) for command documentation._
 
+### adc 0.33.1 in 1.5.2
+
+Chart 1.5.2 upgrades the adc sidecar from 0.27.1 to 0.33.1. With the `apisix` provider, the
+first sync after the upgrade adds the `managed-by: adc` label to every resource that adc
+manages, so each of them is written to the data plane once. Later syncs only write real changes.
+
+The adc sidecar probes are now configurable through `deployment.adcContainer.livenessProbe`
+and `deployment.adcContainer.readinessProbe`. The readiness probe timeout defaults to 10s
+instead of the Kubernetes default of 1s.
+
 ### ServiceMonitor namespace in 1.5.1
 
 Starting with chart 1.5.1, an enabled ServiceMonitor defaults to the Helm release namespace
