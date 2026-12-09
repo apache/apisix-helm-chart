@@ -45,9 +45,12 @@ Inspect each `.tgz` and ensure no `tests/` directory or test fixture is included
 - After changing `values.yaml` fields or comments, run the repository's pinned
   `helm-docs` version to synchronize the affected chart's `README.md`.
 - Do not manually edit generated values tables in the README.
-- When changing a chart, bump `version` in its `Chart.yaml` in the same PR,
-  following semantic versioning. `.github/workflows/release.yaml` publishes
-  committed versions; it does not bump them later.
+- Normally bump `version` in `Chart.yaml` in the PR that changes the chart,
+  following SemVer. Before deciding on the new version, review the current PR
+  and all merged PRs affecting that chart since its last release, checking for
+  breaking changes, regressions, and release blockers. If there are any blockers
+  or the release timing is unclear, ask a maintainer whether to defer the
+  version bump.
 - When adding a chart or a test directory, ensure the chart's `.helmignore`
   excludes `tests/`.
 - Do not remove regression coverage when replacing test implementations.
