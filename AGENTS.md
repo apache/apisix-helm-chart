@@ -15,7 +15,8 @@
 
 ## Local verification
 
-Run from the repository root with Helm and the pinned plugin installed:
+Run all three test invocations below from the repository root with Helm and
+the pinned plugin installed:
 
 ```sh
 helm repo add bitnami https://charts.bitnami.com/bitnami
@@ -23,6 +24,14 @@ helm repo add apisix https://apache.github.io/apisix-helm-chart
 helm dependency build charts/apisix
 helm unittest charts/apisix --file "tests/**/*_test.yaml"
 helm unittest charts/apisix-ingress-controller --file "tests/**/*_test.yaml"
+# The legacy suite needs old defaults and is excluded from *_test.yaml.
+legacy_dir="$(mktemp -d)"
+python3 -m venv "$legacy_dir/python"
+"$legacy_dir/python/bin/python" -m pip install PyYAML==6.0.4
+"$legacy_dir/python/bin/python" test/prepare-old-values-chart.py "$legacy_dir/apisix"
+legacy_suite="tests/etcd-access_old-values.yaml"
+test -s "$legacy_dir/apisix/$legacy_suite"
+helm unittest "$legacy_dir/apisix" --file "$legacy_suite"
 helm lint charts/apisix charts/apisix-ingress-controller
 git diff --check
 ```
@@ -36,8 +45,9 @@ Inspect each `.tgz` and ensure no `tests/` directory or test fixture is included
 - After changing `values.yaml` fields or comments, run the repository's pinned
   `helm-docs` version to synchronize the affected chart's `README.md`.
 - Do not manually edit generated values tables in the README.
-- Do not change `Chart.yaml` versions in ordinary feature or fix PRs;
-  chart versions are handled by the release process.
+- When changing a chart, bump `version` in its `Chart.yaml` in the same PR,
+  following semantic versioning. `.github/workflows/release.yaml` publishes
+  committed versions; it does not bump them later.
 - When adding a chart or a test directory, ensure the chart's `.helmignore`
   excludes `tests/`.
 - Do not remove regression coverage when replacing test implementations.
