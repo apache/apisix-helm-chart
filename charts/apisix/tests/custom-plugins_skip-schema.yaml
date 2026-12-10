@@ -6,6 +6,16 @@ set:
   etcd.enabled: false
   apisix.customPlugins.enabled: true
 tests:
+  - it: ignores saved plugin entries while custom plugins are disabled
+    values:
+      - custom-plugins/disabled-placeholders.yaml
+    set:
+      apisix.customPlugins.enabled: false
+    asserts:
+      - isKind:
+          of: Deployment
+        template: deployment.yaml
+
   - it: rejects an empty plugin entry
     set:
       apisix.customPlugins.plugins: [{}]

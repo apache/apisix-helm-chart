@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: Apache-2.0
+apisix:
+  customPlugins:
+    plugins:
+      - {}
+      - null
+      - attrs: {enabled: true}
+      - name: unused-plugin
+        attrs: {enabled: true}
+        configMap:
+          name: unused-code
+          mounts:
+            - key: plugin.lua
+              path: /opt/custom/unused-plugin.lua

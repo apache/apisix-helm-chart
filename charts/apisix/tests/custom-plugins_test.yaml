@@ -17,6 +17,32 @@ set:
       mountPath: /opt/extra
       readOnly: true
 tests:
+  - it: ignores saved plugin entries while custom plugins are disabled
+    values:
+      - custom-plugins/disabled-placeholders.yaml
+    set:
+      apisix.customPlugins.enabled: false
+    asserts:
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: plugins
+          value: [proxy-rewrite]
+        template: configmap.yaml
+      - notExists:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: plugin_attr["unused-plugin"]
+        template: configmap.yaml
+      - notMatchRegex:
+          path: spec.template.spec.volumes[*].name
+          pattern: ^plugin-
+        template: deployment.yaml
+      - notMatchRegex:
+          path: spec.template.spec.containers[?(@.name == "apisix")].volumeMounts[*].name
+          pattern: ^plugin-
+        template: deployment.yaml
+
   - it: preserves an image-only plugin name in the plugin list and attribute keys
     set:
       apisix.customPlugins.plugins:
