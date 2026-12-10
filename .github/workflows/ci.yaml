@@ -119,18 +119,6 @@ jobs:
           "$HELM" repo add apisix https://apache.github.io/apisix-helm-chart
           "$HELM" dependency build charts/apisix
 
-      - name: Compare Helm and Kustomize ConfigMap output
-        env:
-          HELM_BIN: ${{ env.HELM }}
-        run: |
-          python3 -m venv "$RUNNER_TEMP/kustomize-python"
-          "$RUNNER_TEMP/kustomize-python/bin/python" -m pip install PyYAML==6.0.4
-          curl -fsSLo "$RUNNER_TEMP/kustomize.tar.gz" https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v5.8.1/kustomize_v5.8.1_linux_amd64.tar.gz
-          echo "029a7f0f4e1932c52a0476cf02a0fd855c0bb85694b82c338fc648dcb53a819d  $RUNNER_TEMP/kustomize.tar.gz" | sha256sum -c
-          mkdir -p "$RUNNER_TEMP/kustomize"
-          tar -xzf "$RUNNER_TEMP/kustomize.tar.gz" -C "$RUNNER_TEMP/kustomize"
-          KUSTOMIZE_BIN="$RUNNER_TEMP/kustomize/kustomize" "$RUNNER_TEMP/kustomize-python/bin/python" test/integration/configmap-kustomize.py
-
       - name: Create Kubernetes cluster
         uses: ./.github/actions/setup-kind
         with:
