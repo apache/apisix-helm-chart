@@ -159,6 +159,8 @@ The same for container level, you need to set:
 | deployment.adcContainer | object | `{"config":{"logLevel":"info"},"image":{"repository":"ghcr.io/api7/adc","tag":"0.33.1"},"livenessProbe":{"initialDelaySeconds":10,"periodSeconds":10,"timeoutSeconds":10},"readinessProbe":{"initialDelaySeconds":5,"periodSeconds":5,"timeoutSeconds":10}}` | Set adc sidecar container configuration |
 | deployment.affinity | object | `{}` |  |
 | deployment.annotations | object | `{}` | Add annotations to Apache APISIX ingress controller resource |
+| deployment.extraEnvFrom | list | `[]` | Extra `envFrom` sources (ConfigMaps or Secrets) for the ingress controller container, rendered through `tpl` |
+| deployment.extraEnvVars | list | `[]` | Extra environment variables for the ingress controller container, rendered through `tpl` |
 | deployment.image.pullPolicy | string | `"IfNotPresent"` |  |
 | deployment.image.repository | string | `"apache/apisix-ingress-controller"` |  |
 | deployment.image.tag | string | `"2.2.0"` |  |
