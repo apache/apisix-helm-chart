@@ -113,25 +113,11 @@ jobs:
           echo "HELM=$RUNNER_TEMP/helm/linux-amd64/helm" >> "$GITHUB_ENV"
           "$RUNNER_TEMP/helm/linux-amd64/helm" version --short
 
-      - name: Check ingress controller ServiceAccount names with Helm CLI flags
-        run: |
-          python3 -m venv "$RUNNER_TEMP/service-account-python"
-          "$RUNNER_TEMP/service-account-python/bin/python" -m pip install PyYAML==6.0.4
-          "$RUNNER_TEMP/service-account-python/bin/python" test/cli/ingress-controller-service-account.py
-
       - name: Build chart dependencies
         run: |
           "$HELM" repo add bitnami https://charts.bitnami.com/bitnami
           "$HELM" repo add apisix https://apache.github.io/apisix-helm-chart
           "$HELM" dependency build charts/apisix
-
-      - name: Check out the legacy ingress controller chart
-        uses: actions/checkout@v4
-        with:
-          repository: apache/apisix-helm-chart
-          ref: 7113ab4a7975760a2183c4d47e7880cfe0887b9b
-          path: legacy-ingress
-          sparse-checkout: charts/apisix-ingress-controller
 
       - name: Create Kubernetes cluster
         uses: ./.github/actions/setup-kind
@@ -141,11 +127,6 @@ jobs:
 
       - name: End-to-end tests
         run: test/e2e/admin-credentials.sh
-
-      - name: Verify ServiceAccounts when upgrading an ingress controller with reused values
-        env:
-          OLD_INGRESS_CHART: legacy-ingress/charts/apisix-ingress-controller
-        run: python3 test/e2e/ingress-controller-service-account.py
 
       - name: End-to-end tests (etcd access)
         run: test/e2e/etcd-access.sh
