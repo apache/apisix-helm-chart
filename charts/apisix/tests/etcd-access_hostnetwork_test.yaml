@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: etcd access hostnetwork
+values:
+  - etcd-access/render-values.yaml
+release:
+  name: apisix
+  namespace: demo
+tests:
+  - it: hostNetwork fails with only the default label policy
+    set:
+      hostNetwork: true
+    asserts:
+      - failedTemplate:
+          errorPattern: 'hostNetwork: true: most network plugins cannot select pods in the host network'
+        template: validate.yaml
+  - it: hostNetwork renders with allowExternal
+    set:
+      hostNetwork: true
+      etcd.networkPolicy.allowExternal: true
+    asserts:
+      - isKind:
+          of: Deployment
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - equal:
+          path: spec.template.spec.hostNetwork
+          value: true
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+  - it: hostNetwork renders with an ipBlock rule
+    set:
+      hostNetwork: true
+      etcd.networkPolicy.extraIngress:
+        - ports:
+            - port: 2379
+          from:
+            - ipBlock:
+                cidr: 10.0.0.0/8
+    asserts:
+      - isKind:
+          of: Deployment
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - equal:
+          path: spec.template.spec.hostNetwork
+          value: true
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+  - it: hostNetwork fails with only a dashboard podSelector rule
+    set:
+      hostNetwork: true
+      etcd.networkPolicy.extraIngress:
+        - ports:
+            - port: 2379
+          from:
+            - podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: apisix-dashboard
+    asserts:
+      - failedTemplate:
+          errorPattern: 'hostNetwork: true: most network plugins cannot select pods in the host network'
+        template: validate.yaml
+  - it: hostNetwork renders with dashboard and ipBlock rules
+    set:
+      hostNetwork: true
+      etcd.networkPolicy.extraIngress:
+        - ports:
+            - port: 2379
+          from:
+            - podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: apisix-dashboard
+        - ports:
+            - port: 2379
+          from:
+            - ipBlock:
+                cidr: 10.0.1.17/32
+    asserts:
+      - isKind:
+          of: Deployment
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - equal:
+          path: spec.template.spec.hostNetwork
+          value: true
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+  - it: hostNetwork renders with an ingress rule for every source
+    set:
+      hostNetwork: true
+      etcd.networkPolicy.extraIngress:
+        - ports:
+            - port: 2379
+    asserts:
+      - isKind:
+          of: Deployment
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - equal:
+          path: spec.template.spec.hostNetwork
+          value: true
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+  - it: hostNetwork rejects rules supplied as an uninspectable templated string
+    set:
+      hostNetwork: true
+      etcd.networkPolicy.extraIngress: '- from: [{ipBlock: {cidr: 10.0.1.17/32}}]'
+    asserts:
+      - failedTemplate:
+          errorPattern: 'hostNetwork: true: most network plugins cannot select pods in the host network'
+        template: validate.yaml
+  - it: hostNetwork renders with external etcd
+    set:
+      hostNetwork: true
+      etcd.enabled: false
+      externalEtcd.host:
+        - http://etcd.example:2379
+    asserts:
+      - isKind:
+          of: Deployment
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - equal:
+          path: spec.template.spec.hostNetwork
+          value: true
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]

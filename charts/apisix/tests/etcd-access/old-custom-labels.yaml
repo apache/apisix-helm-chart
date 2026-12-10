@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Applied to the old-defaults chart prepared before Helm renders any template.
+etcd:
+  preUpgradeJob:
+    podLabels:
+      team: gateway
