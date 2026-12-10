@@ -1,0 +1,164 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: Gateway Service cluster IP
+templates:
+  - service-gateway.yaml
+tests:
+  - it: lets Kubernetes allocate the cluster IP and the single HTTP node port by default
+    asserts:
+      - equal: {path: spec.type, value: NodePort}
+      - equal: {path: spec.externalTrafficPolicy, value: Cluster}
+      - notExists: {path: spec.clusterIP}
+      - lengthEqual: {path: spec.ports, count: 1}
+      - equal: {path: 'spec.ports[0].name', value: apisix-gateway}
+      - notExists: {path: 'spec.ports[0].nodePort'}
+
+  - it: omits a null cluster IP for ClusterIP
+    set: {service.type: ClusterIP, service.clusterIP: null}
+    asserts: &clusterIPAutomatic
+      - equal: {path: spec.type, value: ClusterIP}
+      - notExists: {path: spec.clusterIP}
+
+  - it: omits an empty cluster IP for ClusterIP
+    set: {service.type: ClusterIP, service.clusterIP: ""}
+    asserts: *clusterIPAutomatic
+
+  - it: omits a whitespace-only cluster IP for ClusterIP
+    set: {service.type: ClusterIP, service.clusterIP: "   "}
+    asserts: *clusterIPAutomatic
+
+  - it: preserves an IPv4 address for ClusterIP
+    set: {service.type: ClusterIP, service.clusterIP: "10.96.0.50"}
+    asserts: &clusterIPIPv4
+      - equal: {path: spec.type, value: ClusterIP}
+      - equal: {path: spec.clusterIP, value: "10.96.0.50"}
+
+  - it: trims an IPv4 address for ClusterIP
+    set: {service.type: ClusterIP, service.clusterIP: " 10.96.0.50 "}
+    asserts: *clusterIPIPv4
+
+  - it: preserves an IPv6 address for ClusterIP
+    set: {service.type: ClusterIP, service.clusterIP: "fd00::50"}
+    asserts:
+      - equal: {path: spec.type, value: ClusterIP}
+      - equal: {path: spec.clusterIP, value: "fd00::50"}
+
+  - it: omits a null cluster IP for NodePort
+    set: {service.type: NodePort, service.clusterIP: null}
+    asserts: &nodePortAutomatic
+      - equal: {path: spec.type, value: NodePort}
+      - notExists: {path: spec.clusterIP}
+
+  - it: omits an empty cluster IP for NodePort
+    set: {service.type: NodePort, service.clusterIP: ""}
+    asserts: *nodePortAutomatic
+
+  - it: omits a whitespace-only cluster IP for NodePort
+    set: {service.type: NodePort, service.clusterIP: "   "}
+    asserts: *nodePortAutomatic
+
+  - it: preserves an IPv4 address for NodePort
+    set: {service.type: NodePort, service.clusterIP: "10.96.0.50"}
+    asserts: &nodePortIPv4
+      - equal: {path: spec.type, value: NodePort}
+      - equal: {path: spec.clusterIP, value: "10.96.0.50"}
+
+  - it: trims an IPv4 address for NodePort
+    set: {service.type: NodePort, service.clusterIP: " 10.96.0.50 "}
+    asserts: *nodePortIPv4
+
+  - it: preserves an IPv6 address for NodePort
+    set: {service.type: NodePort, service.clusterIP: "fd00::50"}
+    asserts:
+      - equal: {path: spec.type, value: NodePort}
+      - equal: {path: spec.clusterIP, value: "fd00::50"}
+
+  - it: omits a null cluster IP for LoadBalancer
+    set: {service.type: LoadBalancer, service.clusterIP: null}
+    asserts: &loadBalancerAutomatic
+      - equal: {path: spec.type, value: LoadBalancer}
+      - notExists: {path: spec.clusterIP}
+
+  - it: omits an empty cluster IP for LoadBalancer
+    set: {service.type: LoadBalancer, service.clusterIP: ""}
+    asserts: *loadBalancerAutomatic
+
+  - it: omits a whitespace-only cluster IP for LoadBalancer
+    set: {service.type: LoadBalancer, service.clusterIP: "   "}
+    asserts: *loadBalancerAutomatic
+
+  - it: preserves an IPv4 address for LoadBalancer
+    set: {service.type: LoadBalancer, service.clusterIP: "10.96.0.50"}
+    asserts: &loadBalancerIPv4
+      - equal: {path: spec.type, value: LoadBalancer}
+      - equal: {path: spec.clusterIP, value: "10.96.0.50"}
+
+  - it: trims an IPv4 address for LoadBalancer
+    set: {service.type: LoadBalancer, service.clusterIP: " 10.96.0.50 "}
+    asserts: *loadBalancerIPv4
+
+  - it: preserves an IPv6 address for LoadBalancer
+    set: {service.type: LoadBalancer, service.clusterIP: "fd00::50"}
+    asserts:
+      - equal: {path: spec.type, value: LoadBalancer}
+      - equal: {path: spec.clusterIP, value: "fd00::50"}
+
+  - it: rejects a numeric cluster IP
+    set: {service.clusterIP: 123}
+    asserts: &invalidType
+      - failedTemplate: {errorMessage: service.clusterIP must be a string}
+
+  - it: rejects a boolean cluster IP
+    set: {service.clusterIP: false}
+    asserts: *invalidType
+
+  - it: rejects an explicit address for ExternalName
+    set: {service.type: ExternalName, service.clusterIP: "10.96.0.50"}
+    asserts: &externalNameAddress
+      - failedTemplate: {errorMessage: service.clusterIP cannot be set for ExternalName Services}
+
+  - it: rejects a padded headless address for ExternalName
+    set: {service.type: ExternalName, service.clusterIP: " None "}
+    asserts: *externalNameAddress
+
+  - it: rejects a lowercase headless address for ExternalName
+    set: {service.type: ExternalName, service.clusterIP: "none"}
+    asserts: *externalNameAddress
+
+  - it: normalizes the canonical headless address for ClusterIP
+    set: {service.type: ClusterIP, service.clusterIP: "None"}
+    asserts: &headlessClusterIP
+      - equal: {path: spec.type, value: ClusterIP}
+      - equal: {path: spec.clusterIP, value: "None"}
+
+  - it: normalizes a padded headless address for ClusterIP
+    set: {service.type: ClusterIP, service.clusterIP: " None "}
+    asserts: *headlessClusterIP
+
+  - it: normalizes a lowercase headless address for ClusterIP
+    set: {service.type: ClusterIP, service.clusterIP: "none"}
+    asserts: *headlessClusterIP
+
+  - it: rejects the canonical headless address for NodePort
+    set: {service.type: NodePort, service.clusterIP: "None"}
+    asserts: &invalidHeadless
+      - failedTemplate: {errorMessage: service.clusterIP cannot be None unless service.type is ClusterIP}
+
+  - it: rejects a padded headless address for NodePort
+    set: {service.type: NodePort, service.clusterIP: " None "}
+    asserts: *invalidHeadless
+
+  - it: rejects a lowercase headless address for NodePort
+    set: {service.type: NodePort, service.clusterIP: "none"}
+    asserts: *invalidHeadless
+
+  - it: rejects the canonical headless address for LoadBalancer
+    set: {service.type: LoadBalancer, service.clusterIP: "None"}
+    asserts: *invalidHeadless
+
+  - it: rejects a padded headless address for LoadBalancer
+    set: {service.type: LoadBalancer, service.clusterIP: " None "}
+    asserts: *invalidHeadless
+
+  - it: rejects a lowercase headless address for LoadBalancer
+    set: {service.type: LoadBalancer, service.clusterIP: "none"}
+    asserts: *invalidHeadless

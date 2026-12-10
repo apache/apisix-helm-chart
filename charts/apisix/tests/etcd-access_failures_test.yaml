@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: etcd access failures
+values:
+  - etcd-access/render-values.yaml
+release:
+  name: apisix
+  namespace: demo
+tests:
+  - it: metrics on client port fail under the restricted policy
+    set:
+      etcd.metrics.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: etcd\.metrics\.enabled serves the metrics on the etcd client port
+        template: validate.yaml
+  - it: 53 character release fails instead of producing an invalid policy label
+    release:
+      name: apisix-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      namespace: demo
+    asserts:
+      - failedTemplate:
+          errorPattern: but a label key has at most 63 characters
+        template: validate.yaml
+  - it: long fullnameOverride fails instead of producing an invalid policy label
+    set:
+      etcd.fullnameOverride: etcd-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    asserts:
+      - failedTemplate:
+          errorPattern: but a label key has at most 63 characters
+        template: validate.yaml
+  - it: long nameOverride fails with the supported shorter fullnameOverride advice
+    set:
+      etcd.nameOverride: etcd-cccccccccccccccccccccccccccccccccccccccccccccccccccc
+    asserts:
+      - failedTemplate:
+          errorPattern: use a shorter release name or etcd\.fullnameOverride \(APISIX does not find etcd under an
+            etcd\.nameOverride\)
+        template: validate.yaml
+  - it: old reused values with no default job labels fail
+    values:
+      - etcd-access/old-reused-values.yaml
+    asserts:
+      - failedTemplate:
+          errorPattern: None of the podLabels of the etcd chart's jobs
+        template: validate.yaml
+  - it: old reused values still fail when pre-upgrade job is disabled
+    values:
+      - etcd-access/old-reused-values.yaml
+    set:
+      etcd.preUpgradeJob.enabled: false
+    asserts:
+      - failedTemplate:
+          errorPattern: None of the podLabels of the etcd chart's jobs
+        template: validate.yaml
+  - it: old pre-2.12 values still fail when the policy is disabled
+    values:
+      - etcd-access/old-reused-values.yaml
+    set:
+      etcd.networkPolicy.enabled: false
+    asserts:
+      - failedTemplate:
+          errorPattern: None of the podLabels of the etcd chart's jobs
+        template: validate.yaml
+  - it: old pre-2.16 values fail validation before missing proxyProtocol is used
+    values:
+      - etcd-access/old-reused-values.yaml
+    set:
+      apisix.proxyProtocol: null
+    asserts:
+      - failedTemplate:
+          errorPattern: None of the podLabels of the etcd chart's jobs
+        template: validate.yaml
+  - it: enabled pre-upgrade job without client label fails
+    set:
+      etcd.preUpgradeJob.podLabels: null
+    asserts:
+      - failedTemplate:
+          errorPattern: etcd\.preUpgradeJob\.podLabels lacks the entry
+        template: validate.yaml
