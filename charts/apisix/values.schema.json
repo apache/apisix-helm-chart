@@ -1,6 +1,30 @@
 {
   "$schema": "https://json-schema.org/draft-07/schema#",
   "properties": {
+    "apisix": {
+      "properties": {
+        "customPlugins": {
+          "description": "Custom HTTP plugins supplied by an image, an extra volume, or a ConfigMap.",
+          "properties": {
+            "plugins": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["name"],
+                "$comment": "The deployment template validates optional ConfigMap fields when custom plugins are enabled.",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Custom plugin name containing at least one non-whitespace character.",
+                    "pattern": "\\S"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "plugins": {
       "description": "APISIX plugins to be enabled",
       "type": "array",
@@ -18,74 +42,6 @@
       },
       "minItems": 0,
       "uniqueItems": true
-    },
-    "customPlugins": {
-      "description": "customPlugins allows you to mount your own HTTP plugins",
-      "type": "object",
-      "properties": {
-        "enabled": {
-          "type": "boolean"
-        },
-        "luaPath": {
-          "type": "string"
-        },
-        "plugins": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "name": {
-                "type": "string",
-                "minLength": 1
-              },
-              "attrs": {
-                "type": "object"
-              },
-              "configMap": {
-                "type": ["object", "null"],
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "mounts": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "key": {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        "path": {
-                          "type": "string",
-                          "minLength": 1
-                        }
-                      },
-                      "required": [
-                        "key",
-                        "path"
-                      ]
-                    }
-                  }
-                },
-                "required": [
-                  "name",
-                  "mounts"
-                ]
-              }
-            },
-            "required": [
-              "name"
-            ]
-          }
-        }
-      },
-      "required": [
-        "enabled",
-        "luaPath",
-        "plugins"
-      ]
     }
   }
 }

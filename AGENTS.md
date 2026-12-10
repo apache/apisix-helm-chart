@@ -15,7 +15,7 @@
 
 ## Local verification
 
-Run all three test invocations below from the repository root with Helm and
+Run the test invocations below from the repository root with Helm and
 the pinned plugin installed:
 
 ```sh
@@ -24,6 +24,7 @@ helm repo add apisix https://apache.github.io/apisix-helm-chart
 helm dependency build charts/apisix
 helm unittest charts/apisix --file "tests/**/*_test.yaml"
 helm unittest charts/apisix-ingress-controller --file "tests/**/*_test.yaml"
+helm unittest charts/apisix --skip-schema-validation --file tests/custom-plugins_skip-schema.yaml
 # The legacy suites need old defaults and are excluded from *_test.yaml.
 legacy_dir="$(mktemp -d)"
 python3 -m venv "$legacy_dir/python"

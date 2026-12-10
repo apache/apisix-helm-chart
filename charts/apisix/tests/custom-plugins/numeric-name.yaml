@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+apisix:
+  customPlugins:
+    enabled: true
+    plugins:
+      - name: 123

@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: Apache-2.0
+# Run with --skip-schema-validation to exercise the chart's template validation.
+# The Helm CLI matrix checks the same invalid values with the schema enabled.
+suite: APISIX custom plugin names with schema validation disabled
+set:
+  etcd.enabled: false
+  apisix.customPlugins.enabled: true
+tests:
+  - it: rejects an empty plugin entry
+    set:
+      apisix.customPlugins.plugins: [{}]
+    asserts: &invalidPluginName
+      - failedTemplate:
+          errorMessage: apisix.customPlugins.plugins[0].name must be a non-blank string
+        template: validate.yaml
+
+  - it: rejects plugin attributes without a plugin name
+    set:
+      apisix.customPlugins.plugins:
+        - attrs:
+            enabled: true
+    asserts: *invalidPluginName
+
+  - it: rejects an empty plugin name
+    set:
+      apisix.customPlugins.plugins: [{name: ""}]
+    asserts: *invalidPluginName
+
+  - it: rejects a whitespace-only plugin name
+    set:
+      apisix.customPlugins.plugins: [{name: " \t "}]
+    asserts: *invalidPluginName
+
+  - it: rejects a plugin name containing only a nonbreaking space
+    set:
+      apisix.customPlugins.plugins: [{name: "\u00a0"}]
+    asserts: *invalidPluginName
+
+  - it: rejects a numeric plugin name
+    values:
+      - custom-plugins/numeric-name.yaml
+    asserts: *invalidPluginName
+
+  - it: rejects a null plugin name
+    set:
+      apisix.customPlugins.plugins: [{name: null}]
+    asserts: *invalidPluginName

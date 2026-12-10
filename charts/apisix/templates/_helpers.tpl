@@ -91,7 +91,7 @@ prometheus:
 {{- if .Values.apisix.customPlugins.enabled }}
 {{- range $plugin := .Values.apisix.customPlugins.plugins }}
 {{- if $plugin.attrs }}
-{{ $plugin.name }}: {{- $plugin.attrs | toYaml | nindent 2 }}
+{{ $plugin.name | quote }}: {{- $plugin.attrs | toYaml | nindent 2 }}
 {{- end }}
 {{- end }}
 {{- end }}

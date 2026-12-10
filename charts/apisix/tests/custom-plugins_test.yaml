@@ -17,6 +17,34 @@ set:
       mountPath: /opt/extra
       readOnly: true
 tests:
+  - it: preserves an image-only plugin name in the plugin list and attribute keys
+    set:
+      apisix.customPlugins.plugins:
+        - name: "on"
+          attrs:
+            enabled: true
+    asserts:
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: plugins
+          value: [proxy-rewrite, "on"]
+        template: configmap.yaml
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: plugin_attr["on"]
+          value: {enabled: true}
+        template: configmap.yaml
+      - notMatchRegex:
+          path: spec.template.spec.volumes[*].name
+          pattern: ^plugin-
+        template: deployment.yaml
+      - notMatchRegex:
+          path: spec.template.spec.containers[?(@.name == "apisix")].volumeMounts[*].name
+          pattern: ^plugin-
+        template: deployment.yaml
+
   - it: loads plugins supplied by an image alongside ConfigMap and extra mounts
     set:
       apisix.customPlugins.plugins:

@@ -209,6 +209,7 @@ jobs:
         run: |
           helm unittest charts/apisix --file "tests/**/*_test.yaml"
           helm unittest charts/apisix-ingress-controller --file "tests/**/*_test.yaml"
+          helm unittest charts/apisix --skip-schema-validation --file tests/custom-plugins_skip-schema.yaml
 
       - name: Run old reused values unit tests
         run: |
