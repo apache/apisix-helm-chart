@@ -87,9 +87,9 @@
               "minItems": 1,
               "items": {
                 "type": "object",
-                "required": ["key", "path"],
+                "required": ["path"],
                 "properties": {
-                  "key": {"type": "string", "pattern": "\\S"},
+                  "key": {"type": ["string", "null"]},
                   "path": {"type": "string", "pattern": "\\S"}
                 }
               }

@@ -45,14 +45,16 @@ class CustomPluginUpgradeTest(unittest.TestCase):
         data = subprocess.check_output(self.kubectl + ["get", "configmap", release + "-apisix", "-o", "json"])
         return yaml.safe_load(json.loads(data)["data"]["config.yaml"])
 
-    def assert_plugin_files_mounted(self, release):
+    def assert_plugin_files_mounted(self, release, path="/opt/custom/apisix/plugins/mounted-plugin.lua", key="handler.lua"):
         workload = subprocess.check_output(self.kubectl + ["get", "deployment", release + "-apisix", "-o", "json"])
         pod = json.loads(workload)["spec"]["template"]["spec"]
         container = next(c for c in pod["containers"] if c["name"] == "apisix")
         volume = next(v for v in pod["volumes"] if v["name"] == "plugin-plugin-files")
         self.assertEqual(volume["configMap"]["name"], "plugin-files")
-        self.assertIn({"name": "plugin-plugin-files", "subPath": "handler.lua",
-                       "mountPath": "/opt/custom/apisix/plugins/mounted-plugin.lua"}, container["volumeMounts"])
+        mount = {"name": "plugin-plugin-files", "mountPath": path}
+        if key is not None:
+            mount["subPath"] = key
+        self.assertIn(mount, container["volumeMounts"])
 
     def test_reuse_disabled_placeholder(self):
         saved = {"enabled": False, "plugins": [{}]}
@@ -105,6 +107,14 @@ class CustomPluginUpgradeTest(unittest.TestCase):
                                         capture_output=True, text=True)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(message, result.stderr)
+
+    def test_reuse_mount_only_directory(self):
+        release = "directory"
+        self.install_legacy(release, "--values", str(CHART / "tests/custom-plugins/mount-directory.yaml"))
+        self.assert_plugin_files_mounted(release, "/opt/custom/apisix/plugins", key=None)
+        subprocess.run(self.helm + ["upgrade", release, str(CHART), "--reuse-values"], check=True)
+        self.assert_plugin_files_mounted(release, "/opt/custom/apisix/plugins", key=None)
+        self.assertNotIn("plugins", self.live_config(release))
 
     def test_reuse_plugin_name_with_trailing_space(self):
         saved = {"enabled": True, "plugins": [{

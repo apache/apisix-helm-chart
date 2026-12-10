@@ -29,6 +29,15 @@ tests:
             mountPath: /opt/custom/apisix/plugins/mounted-plugin.lua
         template: deployment.yaml
 
+  - it: accepts a nameless whole-directory mount when the key is omitted
+    values:
+      - custom-plugins/mount-directory.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[?(@.name == "apisix")].volumeMounts
+          content: {name: plugin-plugin-files, mountPath: /opt/custom/apisix/plugins}
+        template: deployment.yaml
+
   - it: ignores saved plugin entries while custom plugins are disabled
     values:
       - custom-plugins/disabled-placeholders.yaml
@@ -82,6 +91,14 @@ tests:
         - configMap:
             name: plugin-files
             mounts: [{key: handler.lua}]
+    asserts: *invalidPluginName
+
+  - it: rejects a non-string subPath key on a nameless mount
+    set:
+      apisix.customPlugins.plugins:
+        - configMap:
+            name: plugin-files
+            mounts: [{key: 42, path: /opt/custom/handler.lua}]
     asserts: *invalidPluginName
 
   - it: rejects an empty plugin name

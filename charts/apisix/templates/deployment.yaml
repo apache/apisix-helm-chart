@@ -268,7 +268,9 @@ spec:
           {{- range $mount := $configMap.mounts }}
             - mountPath: {{ $mount.path }}
               name: plugin-{{ $configMapName }}
+              {{- if and (ne $mount.key nil) (ne (toString $mount.key) "") }}
               subPath: {{ $mount.key }}
+              {{- end }}
           {{- end }}
           {{- end }}
           {{- end }}

@@ -34,7 +34,7 @@ limitations under the License.
 {{- fail $error }}
 {{- end }}
 {{- range $mount := $cm.mounts }}
-{{- if not (and (kindIs "map" $mount) (typeIs "string" $mount.key) (trim $mount.key) (typeIs "string" $mount.path) (trim $mount.path)) }}
+{{- if not (and (kindIs "map" $mount) (typeIs "string" $mount.path) (trim $mount.path) (or (kindIs "invalid" $mount.key) (typeIs "string" $mount.key))) }}
 {{- fail $error }}
 {{- end }}
 {{- end }}

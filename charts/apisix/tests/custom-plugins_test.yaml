@@ -66,6 +66,23 @@ tests:
       - *pluginFilesVolume
       - *pluginFilesMount
 
+  - it: mounts the whole ConfigMap when a nameless entry only specifies the directory
+    values:
+      - custom-plugins/mount-directory.yaml
+    set:
+      apisix.plugins: []
+    asserts:
+      - *pluginFilesVolume
+      - contains:
+          path: spec.template.spec.containers[?(@.name == "apisix")].volumeMounts
+          content: {name: plugin-plugin-files, mountPath: /opt/custom/apisix/plugins}
+        template: deployment.yaml
+      - notExists:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: plugins
+        template: configmap.yaml
+
   - it: trims custom names consistently in the plugin list and attribute keys
     set:
       apisix.customPlugins.plugins:
