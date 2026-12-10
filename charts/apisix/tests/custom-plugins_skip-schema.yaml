@@ -6,6 +6,17 @@ set:
   etcd.enabled: false
   apisix.customPlugins.enabled: true
 tests:
+  - it: uses a nameless ConfigMap mount with a full custom configuration
+    values:
+      - custom-plugins/full-config-mount.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: plugin-plugin-files
+            configMap: {name: plugin-files}
+        template: deployment.yaml
+
   - it: ignores saved plugin entries while custom plugins are disabled
     values:
       - custom-plugins/disabled-placeholders.yaml

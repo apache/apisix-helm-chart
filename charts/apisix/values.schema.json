@@ -2,14 +2,22 @@
   "$schema": "https://json-schema.org/draft-07/schema#",
   "properties": {
     "apisix": {
-      "properties": {
-        "customPlugins": {
-          "description": "Custom HTTP plugins supplied by an image, an extra volume, or a ConfigMap.",
-          "if": {
+      "if": {
+        "required": ["customPlugins"],
+        "properties": {
+          "customPlugins": {
             "required": ["enabled"],
             "properties": {"enabled": {"const": true}}
           },
-          "then": {
+          "fullCustomConfig": {
+            "properties": {"enabled": {"not": {"const": true}}}
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "customPlugins": {
+            "description": "Custom HTTP plugins included in the chart-generated APISIX configuration.",
             "properties": {
               "plugins": {
                 "type": "array",

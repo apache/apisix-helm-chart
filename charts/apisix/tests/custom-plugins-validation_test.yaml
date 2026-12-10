@@ -4,6 +4,14 @@ set:
   etcd.enabled: false
   apisix.customPlugins.enabled: true
 tests:
+  - it: validates the ConfigMap for a mount-only entry with a full custom configuration
+    set:
+      apisix.fullCustomConfig.enabled: true
+      apisix.customPlugins.plugins: [{configMap: bad}]
+    asserts:
+      - failedTemplate:
+          errorMessage: apisix.customPlugins.plugins[].configMap must be an object
+
   - it: rejects a string in place of a ConfigMap object
     set:
       apisix.customPlugins.plugins:

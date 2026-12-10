@@ -349,7 +349,7 @@ data:
     {{- end }}
     {{- if .Values.apisix.customPlugins.enabled }}
     {{- range $plugin := .Values.apisix.customPlugins.plugins }}
-      - {{ $plugin.name | quote }}
+      - {{ $plugin.name | trim | quote }}
     {{- end }}
     {{- end }}
     {{- end }}

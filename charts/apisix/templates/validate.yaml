@@ -19,7 +19,7 @@ limitations under the License.
      with less helpful errors on the values of chart versions before 2.16 */}}
 {{- include "apisix.etcd.validate" . }}
 {{- /* Helm's schema regexp treats some Unicode whitespace as nonblank. */}}
-{{- if (.Values.apisix.customPlugins).enabled }}
+{{- if and (.Values.apisix.customPlugins).enabled (not (.Values.apisix.fullCustomConfig).enabled) }}
 {{- range $i, $plugin := .Values.apisix.customPlugins.plugins }}
 {{- if not (and (kindIs "map" $plugin) (typeIs "string" $plugin.name) (trim $plugin.name)) }}
 {{- fail (printf "apisix.customPlugins.plugins[%d].name must be a non-blank string" $i) }}
