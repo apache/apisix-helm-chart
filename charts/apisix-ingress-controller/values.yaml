@@ -55,6 +55,9 @@ deployment:
   # Host networking defaults to false. Leave the key absent so Helm preserves explicit nulls for validation.
   # When true, dnsPolicy is ClusterFirstWithHostNet and the manager (8080/8081/9443)
   # and adc-server (3001) ports bind directly to the node.
+  # For high availability, run at least two controller replicas on separate nodes.
+  # For rolling updates, leave an eligible node with these ports free for the new Pod.
+  # On a single node, the old Pod can block its replacement by holding the same ports.
   # hostNetwork: false
   replicas: 1
   nodeSelector: {}

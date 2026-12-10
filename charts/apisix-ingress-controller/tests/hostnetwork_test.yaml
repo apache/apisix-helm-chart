@@ -16,7 +16,7 @@ tests:
     set:
       deployment.hostNetwork: false
     asserts: *ordinaryPod
-  - it: enables host networking with cluster DNS and releases host ports during rollouts
+  - it: enables host networking with cluster DNS and keeps the default rollout strategy
     set:
       deployment.hostNetwork: true
     asserts:
@@ -28,13 +28,8 @@ tests:
           path: spec.template.spec.dnsPolicy
           value: ClusterFirstWithHostNet
         documentSelector: *pod
-      - equal:
+      - notExists:
           path: spec.strategy
-          value:
-            type: RollingUpdate
-            rollingUpdate:
-              maxSurge: 0
-              maxUnavailable: 1
         documentSelector: *pod
   - it: rejects the string 'invalid'
     set:

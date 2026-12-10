@@ -30,13 +30,6 @@ metadata:
     {{- include "apisix-ingress-controller-manager.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.deployment.replicas }}
-  {{- if .Values.deployment.hostNetwork }}
-  strategy:
-    type: RollingUpdate
-    rollingUpdate:
-      maxSurge: 0
-      maxUnavailable: 1
-  {{- end }}
   selector:
     matchLabels:
       {{- include "apisix-ingress-controller-manager.selectorLabels" . | nindent 6 }}
