@@ -83,6 +83,18 @@ See [Customizing the Chart Before Installing](https://helm.sh/docs/intro/using_h
 helm show values apisix/apisix-ingress-controller
 ```
 
+### Host networking
+
+Host networking defaults to `false`, including when upgrading a release that predates
+`deployment.hostNetwork` with `--reuse-values`. Set `deployment.hostNetwork` to the boolean
+`true` to use the node network and the `ClusterFirstWithHostNet` DNS policy. The manager
+ports (8080, 8081 and 9443) and the adc-server port (3001) then bind directly to the node.
+
+For high availability, run at least two controller replicas on separate nodes. With two
+replicas, Kubernetes' default rolling update starts a third Pod before scaling down an
+old one. Leave an eligible node with the controller ports free so the new Pod can start.
+On a single node, a rollout can stall while the old Pod holds those ports.
+
 ### Pod priority
 
 `priorityClassName` field referenced a name of a created `PriorityClass` object. Check [here](https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption) for more details.
