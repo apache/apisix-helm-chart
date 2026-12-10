@@ -510,53 +510,6 @@ GatewayProxy that does not exist.
 {{- end -}}
 {{- end -}}
 
-{{/* Expand extraContainers before toYaml chooses how to quote each string. */}}
-{{- define "apisix.extraContainers" -}}
-{{- $node := dict "root" . "value" .Values.extraContainers "path" "" -}}
-{{- include "apisix.extraContainers.renderValue" $node -}}
-{{- toYaml $node.value -}}
-{{- end -}}
-
-{{/* Return the typed result in .value; include itself can only return text. */}}
-{{- define "apisix.extraContainers.renderValue" -}}
-{{- $value := .value -}}
-{{- if and (typeIs "string" $value) (contains "{{" $value) -}}
-  {{- $result := tpl $value .root -}}
-  {{- /* HTTP and TCP actions accept numeric or named ports. gRPC and container ports require integers. */ -}}
-  {{- $integerPort := or (has .path (list "/ports/containerPort" "/ports/hostPort")) (regexMatch "^/(readinessProbe|livenessProbe|startupProbe)/grpc/port$" .path) -}}
-  {{- $intOrStringPort := regexMatch "^/(readinessProbe|livenessProbe|startupProbe|lifecycle/(postStart|preStop))/(httpGet|tcpSocket)/port$" .path -}}
-  {{- if or $integerPort $intOrStringPort -}}
-    {{- $decimal := trim $result -}}
-    {{- if regexMatch "^[0-9]+$" $decimal -}}
-      {{- $result = atoi $decimal -}}
-    {{- else if $integerPort -}}
-      {{- fail (printf "extraContainers%s must render to a decimal port number, got %q" .path $result) -}}
-    {{- end -}}
-  {{- end -}}
-  {{- $_ := set . "value" $result -}}
-{{- else if or (kindIs "map" $value) (kindIs "slice" $value) -}}
-  {{- $isMap := kindIs "map" $value -}}
-  {{- $rendered := ternary (dict) (list) $isMap -}}
-  {{- range $key, $item := $value -}}
-    {{- $path := $.path -}}
-    {{- if $isMap -}}
-      {{- if contains "{{" $key -}}
-        {{- $key = tpl $key $.root -}}
-      {{- end -}}
-      {{- $path = printf "%s/%s" $path $key -}}
-    {{- end -}}
-    {{- $child := dict "root" $.root "value" $item "path" $path -}}
-    {{- include "apisix.extraContainers.renderValue" $child -}}
-    {{- if $isMap -}}
-      {{- $_ := set $rendered $key $child.value -}}
-    {{- else -}}
-      {{- $rendered = append $rendered $child.value -}}
-    {{- end -}}
-  {{- end -}}
-  {{- $_ := set . "value" $rendered -}}
-{{- end -}}
-{{- end -}}
-
 {{/*
 The deployment role APISIX runs with. mode "standalone" is file-driven
 standalone: rules come from the mounted apisix.yaml, which APISIX reads as a

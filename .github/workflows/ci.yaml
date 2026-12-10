@@ -164,12 +164,6 @@ jobs:
           "$HELM" repo add apisix https://apache.github.io/apisix-helm-chart
           "$HELM" dependency build charts/apisix
 
-      - name: Check extraContainers template expansion and manifest compatibility
-        run: |
-          python3 -m venv "$RUNNER_TEMP/extra-containers-python"
-          "$RUNNER_TEMP/extra-containers-python/bin/python" -m pip install PyYAML==6.0.4
-          "$RUNNER_TEMP/extra-containers-python/bin/python" test/integration/extra-containers-compatibility.py
-
       - name: Create Kubernetes cluster
         uses: ./.github/actions/setup-kind
         with:
