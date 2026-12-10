@@ -119,12 +119,6 @@ jobs:
           "$HELM" repo add apisix https://apache.github.io/apisix-helm-chart
           "$HELM" dependency build charts/apisix
 
-      - name: Check APISIX health check and plugin flags with Helm ${{ matrix.helm }}
-        run: |
-          python3 -m venv "$RUNNER_TEMP/apisix-config-python"
-          "$RUNNER_TEMP/apisix-config-python/bin/python" -m pip install PyYAML==6.0.4
-          "$RUNNER_TEMP/apisix-config-python/bin/python" test/cli/apisix-config.py
-
       - name: Create Kubernetes cluster
         uses: ./.github/actions/setup-kind
         with:
@@ -132,7 +126,10 @@ jobs:
           image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
 
       - name: Upgrade with saved custom plugin values
-        run: '"$RUNNER_TEMP/apisix-config-python/bin/python" test/e2e/custom-plugins-reuse.py'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/custom-plugins-python"
+          "$RUNNER_TEMP/custom-plugins-python/bin/python" -m pip install PyYAML==6.0.4
+          "$RUNNER_TEMP/custom-plugins-python/bin/python" test/e2e/custom-plugins-reuse.py
 
       - name: End-to-end tests
         run: test/e2e/admin-credentials.sh

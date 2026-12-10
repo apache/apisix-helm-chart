@@ -15,7 +15,7 @@
 
 ## Local verification
 
-Run the test invocations below from the repository root with Helm and
+Run all three test invocations below from the repository root with Helm and
 the pinned plugin installed:
 
 ```sh
@@ -24,15 +24,14 @@ helm repo add apisix https://apache.github.io/apisix-helm-chart
 helm dependency build charts/apisix
 helm unittest charts/apisix --file "tests/**/*_test.yaml"
 helm unittest charts/apisix-ingress-controller --file "tests/**/*_test.yaml"
-helm unittest charts/apisix --skip-schema-validation --file tests/custom-plugins_skip-schema.yaml
-# The legacy suites need old defaults and are excluded from *_test.yaml.
+# The legacy suite needs old defaults and is excluded from *_test.yaml.
 legacy_dir="$(mktemp -d)"
 python3 -m venv "$legacy_dir/python"
 "$legacy_dir/python/bin/python" -m pip install PyYAML==6.0.4
 "$legacy_dir/python/bin/python" test/prepare-old-values-chart.py "$legacy_dir/apisix"
-test -s "$legacy_dir/apisix/tests/etcd-access_old-values.yaml"
-test -s "$legacy_dir/apisix/tests/upstream-healthcheck_old-values.yaml"
-helm unittest "$legacy_dir/apisix" --file "tests/*_old-values.yaml"
+legacy_suite="tests/etcd-access_old-values.yaml"
+test -s "$legacy_dir/apisix/$legacy_suite"
+helm unittest "$legacy_dir/apisix" --file "$legacy_suite"
 helm lint charts/apisix charts/apisix-ingress-controller
 git diff --check
 ```

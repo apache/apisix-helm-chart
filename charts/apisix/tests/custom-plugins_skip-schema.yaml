@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
 # Run with --skip-schema-validation to exercise the chart's template validation.
-# The Helm CLI matrix checks the same invalid values with the schema enabled.
 suite: APISIX custom plugin names with schema validation disabled
 set:
   etcd.enabled: false
