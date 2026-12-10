@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+apisix:
+  trustedAddresses:
+    - 10.0.0.0/8
+    - 192.168.0.0/16

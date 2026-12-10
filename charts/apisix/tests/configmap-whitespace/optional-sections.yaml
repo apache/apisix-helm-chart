@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: Apache-2.0
+apisix:
+  dns:
+    resolvers:
+      - 1.1.1.1
+      - 8.8.8.8
+  plugins:
+    - proxy-rewrite
+    - prometheus
+  stream_plugins:
+    - ip-restriction
+  prometheus:
+    enabled: true
+  discovery:
+    enabled: true
+    registry:
+      dns: {}
+      consul:
+        servers:
+          - http://consul:8500
+  vault:
+    enabled: true
+    host: http://vault:8200
+    timeout: 10
+    token: test-token
+    prefix: apisix
+  extPlugin:
+    enabled: true
+    cmd:
+      - /usr/local/bin/runner
+  nginx:
+    configurationSnippet:
+      main: |
+        env EXAMPLE;
+        env OTHER;
+service:
+  stream:
+    enabled: true
+    tcp:
+      - 9100
+    udp:
+      - 9200

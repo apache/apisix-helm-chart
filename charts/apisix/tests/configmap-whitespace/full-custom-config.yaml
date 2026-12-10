@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0
+apisix:
+  fullCustomConfig:
+    enabled: true
+    config:
+      apisix:
+        node_listen:
+          - 9080
+      nginx_config:
+        main_configuration_snippet: |
+          env EXAMPLE;
+          env OTHER;
+      deployment:
+        role: data_plane
+        role_data_plane:
+          config_provider: yaml
+etcd:
+  enabled: false
