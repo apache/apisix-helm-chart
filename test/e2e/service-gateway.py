@@ -55,6 +55,9 @@ class GatewayServiceTest(unittest.TestCase):
     def test_reuse_legacy_node_ports_on_load_balancer(self):
         self.check_legacy_upgrade("LoadBalancer")
 
+    def test_remove_legacy_node_ports_on_cluster_ip(self):
+        self.check_legacy_upgrade("ClusterIP")
+
     def check_legacy_upgrade(self, target_type):
         helm = os.environ.get("HELM", "helm")
         release = "ports-" + secrets.token_hex(4)
@@ -80,7 +83,7 @@ class GatewayServiceTest(unittest.TestCase):
             self.assertEqual(len(services), 1)
             service = services[0]
             self.assertEqual(service["spec"]["type"], expected_type)
-            return service["metadata"]["uid"], {p["name"]: p["nodePort"] for p in service["spec"]["ports"]}
+            return service["metadata"]["uid"], {p["name"]: p.get("nodePort") for p in service["spec"]["ports"]}
 
         uid, ports = live_gateway("NodePort")
         self.assertEqual(set(ports), FIXED_PORTS.keys())
@@ -90,7 +93,8 @@ class GatewayServiceTest(unittest.TestCase):
         self.assertEqual(ports["apisix-gateway-pp-tls"], 30444)
         upgrade = [helm, "upgrade", release, str(CHART), *namespace, "--reuse-values"]
         subprocess.run([*upgrade, "--set", f"service.type={target_type}"], check=True)
-        self.assertEqual(live_gateway(target_type), (uid, ports))
+        expected_ports = dict.fromkeys(ports) if target_type == "ClusterIP" else ports
+        self.assertEqual(live_gateway(target_type), (uid, expected_ports))
         if target_type == "LoadBalancer":
             subprocess.run(upgrade, check=True)
             self.assertEqual(live_gateway("LoadBalancer"), (uid, ports))

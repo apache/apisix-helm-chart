@@ -568,7 +568,7 @@ that configmap.yaml renders for each role.
 {{- if not (empty .value) -}}
 {{- $port := .value | toString | trim -}}
 {{- if $port -}}
-{{- if and $enabled (kindIs "string" .value) -}}
+{{- if kindIs "string" .value -}}
 {{- /* Older NodePort releases emitted unquoted YAML scalars. Decode their original
        numeric value before emitting decimal, e.g. "075123" was installed as 31315. */ -}}
 {{- $raw := $port -}}
@@ -580,7 +580,7 @@ that configmap.yaml renders for each role.
 {{- $port = ternary "0" (toJson $number) (kindIs "invalid" $number) -}}
 {{- /* LoadBalancer accepts zero-padded decimal. When both values are legal ports,
        keep an existing assignment if it matches either interpretation. */ -}}
-{{- if and (regexMatch "^0[0-7]+$" $raw) (le (atoi $raw) 65535) (ne (atoi $raw) (atoi $port)) -}}
+{{- if and $enabled (regexMatch "^0[0-7]+$" $raw) (le (atoi $raw) 65535) (ne (atoi $raw) (atoi $port)) -}}
 {{- $decimal := toString (atoi $raw) -}}
 {{- $candidates := list $decimal $port -}}
 {{- if eq $serviceType "LoadBalancer" -}}

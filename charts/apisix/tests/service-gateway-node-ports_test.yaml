@@ -139,6 +139,13 @@ tests:
       service.type: LoadBalancer
     asserts: *decodedLegacyPorts
 
+  - it: omits legacy YAML ports when switching to ClusterIP
+    release: {upgrade: true}
+    set:
+      <<: *legacyPorts
+      service.type: ClusterIP
+    asserts: *allocatedOrOmittedPorts
+
   - it: renders other whole-number YAML scalars as integer NodePorts
     set:
       service.type: NodePort
