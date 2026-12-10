@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0
+{{/* Only copied into the temporary chart. Its name sorts after validate.yaml,
+     so Helm checks the case's fixture before production validation can fail.
+     It never changes values or calls the production validator itself. */}}
+{{- $expected := required "Missing testExpectedEtcdPodLabels for legacy test case" .Values.testExpectedEtcdPodLabels -}}
+{{- $parent := .Values.etcd.preUpgradeJob.podLabels -}}
+{{- $child := .Subcharts.etcd.Values.preUpgradeJob.podLabels -}}
+{{- if not (and (deepEqual $parent $expected) (deepEqual $child $expected)) -}}
+{{- fail (printf "Legacy fixture input mismatch: expected %s; parent %s; subchart %s" (toJson $expected) (toJson $parent) (toJson $child)) -}}
+{{- end -}}

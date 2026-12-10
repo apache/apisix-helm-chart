@@ -15,7 +15,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-"""Run after helm dependency build charts/apisix; set HELM to select Helm."""
+"""Compare rendered manifest bytes with the previous extraContainers renderer."""
 
 import base64
 import os
@@ -63,13 +63,6 @@ class ExtraContainersTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr.decode())
         return result.stdout
 
-    def workload(self, output):
-        workloads = [doc for doc in yaml.safe_load_all(output)
-                     if doc and doc.get("kind") in ("Deployment", "DaemonSet")
-                     and doc["metadata"]["name"] == "sidecars-apisix"]
-        self.assertEqual(len(workloads), 1)
-        return workloads[0]
-
     def normalize_generated_secrets(self, output):
         # Untouched defaults generate Admin keys and an etcd JWT private key.
         # Compare every byte except those values and the JWT Secret's checksums.
@@ -100,7 +93,6 @@ class ExtraContainersTest(unittest.TestCase):
     def test_default_workload_is_byte_identical(self):
         output = self.render(workload_only=True)
         self.assertEqual(output, self.render(baseline=True, workload_only=True))
-        self.assertEqual(len(self.workload(output)["spec"]["template"]["spec"]["containers"]), 1)
 
     def test_default_manifests_are_unchanged_except_random_secrets(self):
         self.assertEqual(
@@ -109,66 +101,15 @@ class ExtraContainersTest(unittest.TestCase):
         )
 
     def test_static_containers_are_byte_identical(self):
-        containers = [{
-            "name": "log-shipper",
-            "image": "example.com/shipper:1.2.3",
-            "command": ["sh", "-c"],
-            "args": ["echo 'ready'\nexec tail -F /logs/access.log\n"],
-            "env": [{"name": "STATIC_VALUE", "value": "00123"}],
-            "volumeMounts": [{"name": "logs", "mountPath": "/logs", "readOnly": True}],
-            "resources": {"requests": {"cpu": "10m", "memory": "16Mi"}},
-        }, {"name": "metrics", "image": "example.com/metrics:4.5.6"}]
-        values = {
-            "etcd": {"auth": {"token": {"privateKey": {"existingSecret": "test-etcd-jwt"}}}},
-            "apisix": {"admin": {"credentials": {
-                "admin": "StaticContainerAdminKey12345",
-                "viewer": "StaticContainerViewerKey12345",
-            }}},
-            "extraContainers": containers,
-            "extraVolumes": [{"name": "logs", "emptyDir": {}}],
-        }
-        output = self.render(values)
-        self.assertEqual(output, self.render(values, baseline=True))
-        self.assertEqual(self.workload(output)["spec"]["template"]["spec"]["containers"][1:], containers)
-
-    def test_templates_use_root_context(self):
-        for daemonset in (False, True):
-            with self.subTest(useDaemonSet=daemonset):
-                values = {
-                    "useDaemonSet": daemonset,
-                    "sidecarImage": {"repository": "example.com/shipper", "tag": "1.2.3"},
-                    "extraContainers": [{
-                        "name": "log-shipper",
-                        "image": "{{ .Values.sidecarImage.repository }}:{{ .Values.sidecarImage.tag }}",
-                        "env": [
-                            {"name": "RELEASE", "value": "{{ .Release.Name }}"},
-                            {"name": "FULLNAME", "value": '{{ include "apisix.fullname" . }}'},
-                            {"name": "NAMESPACE", "value": "{{ .Release.Namespace }}"},
-                        ],
-                        "args": ['echo "{{ .Release.Name }}"\necho "{{ .Values.sidecarImage.tag }}"\n'],
-                    }],
-                }
-                workload = self.workload(self.render(values))
-                self.assertEqual(workload["kind"], "DaemonSet" if daemonset else "Deployment")
-                self.assertEqual(workload["spec"]["template"]["spec"]["containers"][1:], [{
-                    "name": "log-shipper", "image": "example.com/shipper:1.2.3",
-                    "env": [
-                        {"name": "RELEASE", "value": "sidecars"},
-                        {"name": "FULLNAME", "value": workload["metadata"]["name"]},
-                        {"name": "NAMESPACE", "value": "sidecar-tests"},
-                    ],
-                    "args": ['echo "sidecars"\necho "1.2.3"\n'],
-                }])
-
-    def test_escaped_literal_braces(self):
-        values = {"extraContainers": [{
-            "name": "literal", "image": "busybox:1.28",
-            "command": ["sh", "-c"],
-            "args": ['{{ "{{ ... }}" }}', '{{ "{{ .Values.keepThisLiteral }}" }}'],
-        }]}
-        container = self.workload(self.render(values))["spec"]["template"]["spec"]["containers"][1]
-        self.assertEqual(container["command"], ["sh", "-c"])
-        self.assertEqual(container["args"], ["{{ ... }}", "{{ .Values.keepThisLiteral }}"])
+        fixture = self.chart / "tests/extra-containers/static.yaml"
+        values = yaml.safe_load(fixture.read_text(encoding="utf-8"))
+        # Fix generated credentials so the entire render is deterministic.
+        values["etcd"] = {"auth": {"token": {"privateKey": {"existingSecret": "test-etcd-jwt"}}}}
+        values["apisix"] = {"admin": {"credentials": {
+            "admin": "StaticContainerAdminKey12345",
+            "viewer": "StaticContainerViewerKey12345",
+        }}}
+        self.assertEqual(self.render(values), self.render(values, baseline=True))
 
 
 if __name__ == "__main__":

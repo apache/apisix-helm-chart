@@ -1,0 +1,107 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: etcd access jobs
+values:
+  - etcd-access/render-values.yaml
+release:
+  name: apisix
+  namespace: demo
+tests:
+  - it: disabled pre-upgrade job renders
+    set:
+      etcd.preUpgradeJob.enabled: false
+    asserts:
+      - isKind:
+          of: Deployment
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - notExists:
+          path: $[?(@.kind == "Job" && @.metadata.name == "apisix-etcd-pre-upgrade")]
+  - it: disabled unlabelled pre-upgrade job renders
+    set:
+      etcd.preUpgradeJob.enabled: false
+      etcd.preUpgradeJob.podLabels: null
+    asserts:
+      - isKind:
+          of: Deployment
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - notExists:
+          path: $[?(@.kind == "Job" && @.metadata.name == "apisix-etcd-pre-upgrade")]
+  - it: unlabelled pre-upgrade job renders with allowExternal
+    set:
+      etcd.preUpgradeJob.podLabels: null
+      etcd.networkPolicy.allowExternal: true
+    asserts:
+      - isKind:
+          of: Deployment
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+  - it: custom pre-upgrade job labels retain the client label
+    set:
+      etcd.preUpgradeJob.podLabels.team: gateway
+    asserts:
+      - isKind:
+          of: Deployment
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - equal:
+          path: spec.template.metadata.labels["apisix-etcd-client"]
+          value: 'true'
+        documentSelector:
+          path: $[?(@.kind == "Job" && @.metadata.name == "apisix-etcd-pre-upgrade")]
+      - equal:
+          path: spec.template.metadata.labels.team
+          value: gateway
+        documentSelector:
+          path: $[?(@.kind == "Job" && @.metadata.name == "apisix-etcd-pre-upgrade")]
+  - it: snapshot and defragmentation CronJobs carry string client labels
+    set:
+      etcd.disasterRecovery.enabled: true
+      etcd.disasterRecovery.pvc.existingClaim: snapshots
+      etcd.defrag.enabled: true
+    asserts:
+      - isKind:
+          of: Deployment
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - equal:
+          path: spec.jobTemplate.spec.template.metadata.labels["apisix-etcd-client"]
+          value: 'true'
+        documentSelector:
+          path: $[?(@.kind == "CronJob" && @.metadata.name == "apisix-etcd-snapshotter")]
+      - equal:
+          path: spec.jobTemplate.spec.template.metadata.labels["apisix-etcd-client"]
+          value: 'true'
+        documentSelector:
+          path: $[?(@.kind == "CronJob" && @.metadata.name == "apisix-etcd-defrag")]
+  - it: default job label maps preserve their literal upgrade compatibility key
+    values:
+      - etcd-access/default-job-labels.yaml
+    asserts:
+      - equal:
+          path: data.preUpgradeJob
+          parse: json
+          value:
+            '{{ include "apisix.etcd.clientLabel" . }}': 'true'
+        template: extra-list.yaml
+        documentSelector:
+          path: metadata.name
+          value: etcd-default-job-labels
+      - equal:
+          path: data.disasterRecovery
+          parse: json
+          value:
+            '{{ include "apisix.etcd.clientLabel" . }}': 'true'
+        template: extra-list.yaml
+        documentSelector:
+          path: metadata.name
+          value: etcd-default-job-labels
+      - equal:
+          path: data.defrag
+          parse: json
+          value:
+            '{{ include "apisix.etcd.clientLabel" . }}': 'true'
+        template: extra-list.yaml
+        documentSelector:
+          path: metadata.name
+          value: etcd-default-job-labels

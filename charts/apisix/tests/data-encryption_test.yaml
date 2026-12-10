@@ -1,0 +1,164 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: data encryption configuration and Secret references
+# Render the complete chart; scope assertions without excluding other templates.
+release:
+  name: apisix
+  namespace: demo
+tests:
+  - it: keeps encryption enabled with the built-in keyring by default
+    asserts:
+      - isKind:
+          of: ConfigMap
+        template: configmap.yaml
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: apisix.data_encryption.enable_encrypt_fields
+          value: true
+        template: configmap.yaml
+      - notExists:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: apisix.data_encryption.keyring
+        template: configmap.yaml
+      - notMatchRegex:
+          path: spec.template.spec.containers[?(@.name == "apisix")].env[*].name
+          pattern: ^APISIX_DATA_ENCRYPTION_KEY_
+        template: deployment.yaml
+
+  - it: preserves inline key order and quotes the keys
+    set:
+      apisix.dataEncryption.keyring:
+        - AbCdEfGhIjKlMnOp
+        - qeddd145sfvddff3
+        - edd1c9f0985e76a2
+    asserts:
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: apisix.data_encryption.keyring
+          value:
+            - AbCdEfGhIjKlMnOp
+            - qeddd145sfvddff3
+            - edd1c9f0985e76a2
+        template: configmap.yaml
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: '- "AbCdEfGhIjKlMnOp"'
+        template: configmap.yaml
+
+  - it: keeps a digits-only inline key as a string
+    set:
+      apisix.dataEncryption.keyring:
+        - "1234567890123456"
+    asserts:
+      - isType:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: apisix.data_encryption.keyring[0]
+          type: string
+        template: configmap.yaml
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: apisix.data_encryption.keyring[0]
+          value: "1234567890123456"
+        template: configmap.yaml
+
+  - it: preserves an explicit false for plugin field encryption
+    set:
+      apisix.dataEncryption.enableEncryptFields: false
+    asserts:
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: apisix.data_encryption.enable_encrypt_fields
+          value: false
+        template: configmap.yaml
+
+  - it: reads one key1 Secret key by default and references its environment variable
+    set:
+      apisix.dataEncryption.secretName: apisix-keyring
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[?(@.name == "apisix")].env
+          content:
+            name: APISIX_DATA_ENCRYPTION_KEY_1
+            valueFrom:
+              secretKeyRef:
+                name: apisix-keyring
+                key: key1
+          count: 1
+        template: deployment.yaml
+      - contains:
+          path: spec.template.spec.containers[?(@.name == "apisix")].env
+          content:
+            name: APISIX_DATA_ENCRYPTION_KEY_1
+          any: true
+          count: 1
+        template: deployment.yaml
+      # Exclude every other suffix, while allowing the one required above.
+      - notMatchRegex:
+          path: spec.template.spec.containers[?(@.name == "apisix")].env[*].name
+          pattern: ^APISIX_DATA_ENCRYPTION_KEY_(1.+|[^1].*|)$
+        template: deployment.yaml
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: apisix.data_encryption.keyring
+          value:
+            - '${{APISIX_DATA_ENCRYPTION_KEY_1}}'
+        template: configmap.yaml
+
+  - it: maps two Secret keys to environment variables in keyring order
+    set:
+      apisix.dataEncryption.secretName: apisix-keyring
+      apisix.dataEncryption.secretKeys:
+        - new
+        - old
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "apisix")].env[?(@.name == "APISIX_DATA_ENCRYPTION_KEY_1")].valueFrom.secretKeyRef
+          value:
+            name: apisix-keyring
+            key: new
+        template: deployment.yaml
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "apisix")].env[?(@.name == "APISIX_DATA_ENCRYPTION_KEY_2")].valueFrom.secretKeyRef
+          value:
+            name: apisix-keyring
+            key: old
+        template: deployment.yaml
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: apisix.data_encryption.keyring
+          value:
+            - '${{APISIX_DATA_ENCRYPTION_KEY_1}}'
+            - '${{APISIX_DATA_ENCRYPTION_KEY_2}}'
+        template: configmap.yaml
+
+  - it: injects the Secret key when fullCustomConfig is enabled
+    set:
+      apisix.fullCustomConfig.enabled: true
+      apisix.dataEncryption.secretName: apisix-keyring
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "apisix")].env[?(@.name == "APISIX_DATA_ENCRYPTION_KEY_1")].valueFrom.secretKeyRef
+          value:
+            name: apisix-keyring
+            key: key1
+        template: deployment.yaml
+
+  - it: accepts a 32-byte inline key
+    set:
+      apisix.dataEncryption.keyring:
+        - AbCdEfGhIjKlMnOpAbCdEfGhIjKlMnOp
+    asserts:
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: apisix.data_encryption.keyring
+          value:
+            - AbCdEfGhIjKlMnOpAbCdEfGhIjKlMnOp
+        template: configmap.yaml
