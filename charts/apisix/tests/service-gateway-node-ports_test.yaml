@@ -120,17 +120,24 @@ tests:
     asserts: *fixedNodePorts
 
   - it: preserves YAML integer notation used by older NodePort releases
-    set:
+    set: &legacyPorts
       service.type: NodePort
       service.http.nodePort: " 075123 "
       service.tls.nodePort: "+30443"
       apisix.proxyProtocol.listenHttpNodePort: "0x7581"
       apisix.proxyProtocol.listenHttpsNodePort: "0b111011011101100"
-    asserts:
+    asserts: &decodedLegacyPorts
       - equal: {path: 'spec.ports[?(@.name == "apisix-gateway")].nodePort', value: 31315}
       - equal: {path: 'spec.ports[?(@.name == "apisix-gateway-tls")].nodePort', value: 30443}
       - equal: {path: 'spec.ports[?(@.name == "apisix-gateway-pp")].nodePort', value: 30081}
       - equal: {path: 'spec.ports[?(@.name == "apisix-gateway-pp-tls")].nodePort', value: 30444}
+
+  - it: preserves legacy YAML ports when switching to LoadBalancer
+    release: {upgrade: true}
+    set:
+      <<: *legacyPorts
+      service.type: LoadBalancer
+    asserts: *decodedLegacyPorts
 
   - it: renders other whole-number YAML scalars as integer NodePorts
     set:
@@ -145,6 +152,12 @@ tests:
     set: {service.type: LoadBalancer, service.http.nodePort: "030123"}
     asserts:
       - equal: {path: 'spec.ports[?(@.name == "apisix-gateway")].nodePort', value: 30123}
+
+  - it: prefers decimal through 65535 and falls back to the legacy octal port above it
+    set: {service.type: LoadBalancer, service.http.nodePort: "065535", service.tls.nodePort: "065536"}
+    asserts:
+      - equal: {path: 'spec.ports[?(@.name == "apisix-gateway")].nodePort', value: 65535}
+      - equal: {path: 'spec.ports[?(@.name == "apisix-gateway-tls")].nodePort', value: 27486}
 
   - it: omits values skipped by the old NodePort template and YAML nulls
     set:

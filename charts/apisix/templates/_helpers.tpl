@@ -547,25 +547,57 @@ that configmap.yaml renders for each role.
 {{- end -}}
 {{- end -}}
 
+{{/* Read the release-owned gateway port when a saved string has two valid interpretations. */}}
+{{- define "apisix.service.liveNodePort" -}}
+{{- $name := printf "%s-gateway" (include "apisix.fullname" .root) -}}
+{{- $service := lookup "v1" "Service" .root.Release.Namespace $name -}}
+{{- $owner := dig "metadata" "annotations" (dict) $service -}}
+{{- if and (eq (get $owner "meta.helm.sh/release-name") .root.Release.Name) (eq (get $owner "meta.helm.sh/release-namespace") .root.Release.Namespace) -}}
+{{- range $port := $service.spec.ports -}}
+{{- if eq $port.name $.portName -}}
+{{- $port.nodePort | default "" -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
 {{/* Render a configured nodePort as an integer; nil, blanks and zero are unset. */}}
 {{- define "apisix.service.nodePort" -}}
+{{- $serviceType := .root.Values.service.type -}}
+{{- $enabled := or (eq $serviceType "NodePort") (eq $serviceType "LoadBalancer") -}}
 {{- if not (empty .value) -}}
 {{- $port := .value | toString | trim -}}
 {{- if $port -}}
-{{- if and (eq .serviceType "NodePort") (kindIs "string" .value) -}}
+{{- if and $enabled (kindIs "string" .value) -}}
 {{- /* Older NodePort releases emitted unquoted YAML scalars. Decode their original
        numeric value before emitting decimal, e.g. "075123" was installed as 31315. */ -}}
-{{- $items := fromYamlArray (printf "- %s" $port) -}}
+{{- $raw := $port -}}
+{{- $items := fromYamlArray (printf "- %s" $raw) -}}
 {{- if ne (len $items) 1 -}}
 {{- fail (printf "%s must be an integer" .field) -}}
 {{- end -}}
 {{- $number := first $items -}}
 {{- $port = ternary "0" (toJson $number) (kindIs "invalid" $number) -}}
+{{- /* LoadBalancer accepts zero-padded decimal. When both values are legal ports,
+       keep an existing assignment if it matches either interpretation. */ -}}
+{{- if and (regexMatch "^0[0-7]+$" $raw) (le (atoi $raw) 65535) (ne (atoi $raw) (atoi $port)) -}}
+{{- $decimal := toString (atoi $raw) -}}
+{{- $candidates := list $decimal $port -}}
+{{- if eq $serviceType "LoadBalancer" -}}
+{{- $port = $decimal -}}
+{{- end -}}
+{{- if .root.Release.IsUpgrade -}}
+{{- $live := include "apisix.service.liveNodePort" . -}}
+{{- if has $live $candidates -}}
+{{- $port = $live -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
 {{- end -}}
 {{- if not (regexMatch "^[0-9]+$" $port) -}}
 {{- fail (printf "%s must be an integer" .field) -}}
 {{- end -}}
-{{- if and (or (eq .serviceType "NodePort") (eq .serviceType "LoadBalancer")) (ne (atoi $port) 0) -}}
+{{- if and $enabled (ne (atoi $port) 0) -}}
 nodePort: {{ atoi $port }}
 {{- end -}}
 {{- end -}}
