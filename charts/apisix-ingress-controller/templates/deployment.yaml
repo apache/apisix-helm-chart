@@ -128,15 +128,16 @@ spec:
           httpGet:
             path: /healthz/ready
             port: 3001
-          initialDelaySeconds: 10
-          periodSeconds: 10
-          timeoutSeconds: 10
+          {{- with .Values.deployment.adcContainer.livenessProbe }}
+          {{- toYaml . | nindent 10 }}
+          {{- end }}
         readinessProbe:
           httpGet:
             path: /healthz/ready
             port: 3001
-          initialDelaySeconds: 5
-          periodSeconds: 5
+          {{- with .Values.deployment.adcContainer.readinessProbe }}
+          {{- toYaml . | nindent 10 }}
+          {{- end }}
         volumeMounts:
           - name: socket-volume
             mountPath: /sockets
