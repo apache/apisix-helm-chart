@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 suite: Ingress controller host networking
 tests:
-  - it: omits host networking and the DNS policy by default
+  - it: uses the default pod network and rollout strategy by default
     asserts: &ordinaryPod
       - notExists:
           path: spec.template.spec.hostNetwork
@@ -9,11 +9,14 @@ tests:
       - notExists:
           path: spec.template.spec.dnsPolicy
         documentSelector: *pod
-  - it: omits both pod fields when host networking is explicitly disabled
+      - notExists:
+          path: spec.strategy
+        documentSelector: *pod
+  - it: uses the default pod network and rollout strategy when host networking is disabled
     set:
       deployment.hostNetwork: false
     asserts: *ordinaryPod
-  - it: enables host networking with cluster DNS
+  - it: enables host networking with cluster DNS and releases host ports during rollouts
     set:
       deployment.hostNetwork: true
     asserts:
@@ -24,6 +27,14 @@ tests:
       - equal:
           path: spec.template.spec.dnsPolicy
           value: ClusterFirstWithHostNet
+        documentSelector: *pod
+      - equal:
+          path: spec.strategy
+          value:
+            type: RollingUpdate
+            rollingUpdate:
+              maxSurge: 0
+              maxUnavailable: 1
         documentSelector: *pod
   - it: rejects the string 'invalid'
     set:

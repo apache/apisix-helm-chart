@@ -80,6 +80,10 @@ Host networking defaults to `false`, including when upgrading a release that pre
 `true` to use the node network and the `ClusterFirstWithHostNet` DNS policy. The manager
 ports (8080, 8081 and 9443) and the adc-server port (3001) then bind directly to the node.
 
+During a rolling update, the Deployment scales down an old replica to free its host ports
+before its replacement can run on the same node. With a single replica, the controller is
+temporarily unavailable until the replacement becomes ready.
+
 ### Pod priority
 
 `priorityClassName` field referenced a name of a created `PriorityClass` object. Check [here](https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption) for more details.
