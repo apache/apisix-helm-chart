@@ -18,6 +18,12 @@ tests:
           path: spec.template.spec.containers[?(@.name == "apisix")].env[?(@.name == "HELM_UNITTEST_HAS_HEALTHCHECK_SETTING")].value
           value: "false"
         template: deployment.yaml
+      - isType:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: apisix
+          type: map[string]interface {}
+        template: configmap.yaml
       - notExists:
           path: data["config.yaml"]
           parse: yaml

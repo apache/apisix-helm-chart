@@ -3,6 +3,12 @@ suite: APISIX upstream health checks
 tests:
   - it: leaves health checks to APISIX and mounts no plugins with the complete chart defaults
     asserts:
+      - isType: &apisixConfig
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: apisix
+          type: map[string]interface {}
+        template: configmap.yaml
       - notExists: &omitted
           path: data["config.yaml"]
           parse: yaml
@@ -17,6 +23,8 @@ tests:
     set:
       etcd.enabled: false
     asserts:
+      - isType: *apisixConfig
+        template: configmap.yaml
       - notExists: *omitted
         template: configmap.yaml
 
@@ -25,6 +33,8 @@ tests:
       etcd.enabled: false
       apisix.disableUpstreamHealthcheck: null
     asserts:
+      - isType: *apisixConfig
+        template: configmap.yaml
       - notExists: *omitted
         template: configmap.yaml
 

@@ -119,6 +119,12 @@ jobs:
           "$HELM" repo add apisix https://apache.github.io/apisix-helm-chart
           "$HELM" dependency build charts/apisix
 
+      - name: Check APISIX health check and plugin flags with Helm ${{ matrix.helm }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/apisix-config-python"
+          "$RUNNER_TEMP/apisix-config-python/bin/python" -m pip install PyYAML==6.0.4
+          "$RUNNER_TEMP/apisix-config-python/bin/python" test/cli/apisix-config.py
+
       - name: Create Kubernetes cluster
         uses: ./.github/actions/setup-kind
         with:
