@@ -39,19 +39,21 @@ If release name contains chart name it will be used as a full name.
 {{- end }}
 {{- end }}
 {{/*
-Name of the ServiceAccount to use. Preserve the release name for existing installations.
+Older releases lack serviceAccount defaults on --reuse-values upgrades. They
+created a ServiceAccount named after the release.
 */}}
 {{- define "apisix-ingress-controller-manager.serviceAccountName" -}}
+{{- $account := .Values.serviceAccount | default dict -}}
 {{- $name := "" -}}
-{{- if not (kindIs "invalid" .Values.serviceAccount.name) -}}
-{{- if not (kindIs "string" .Values.serviceAccount.name) -}}
+{{- if not (kindIs "invalid" $account.name) -}}
+{{- if not (kindIs "string" $account.name) -}}
 {{- fail "serviceAccount.name must be a string" -}}
 {{- end -}}
-{{- $name = trim .Values.serviceAccount.name -}}
+{{- $name = trim $account.name -}}
 {{- end -}}
 {{- if $name -}}
 {{- $name -}}
-{{- else if .Values.serviceAccount.create -}}
+{{- else if dig "create" true $account -}}
 {{- .Release.Name -}}
 {{- else -}}
 {{- "default" -}}
