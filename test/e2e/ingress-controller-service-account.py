@@ -69,6 +69,15 @@ class ServiceAccountUpgradeTest(unittest.TestCase):
         self.assertNotIn("serviceAccount", old_values)
         self.assert_accounts(self.release, created=True)
 
+        # Without a historical create default Helm can pass an explicit null through.
+        result = subprocess.run(
+            [HELM, "upgrade", self.release, CHART, "--namespace", self.namespace,
+             "--reuse-values", "--set-json", "serviceAccount.create=null", "--dry-run=server"],
+            capture_output=True, text=True,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("serviceAccount.create must be a boolean", result.stderr)
+
         self.helm("upgrade", self.release, CHART, "--reuse-values")
         self.assert_accounts(self.release, created=True)
 

@@ -48,6 +48,8 @@ or an empty string to use an existing account.
 true
 {{- else if not (kindIs "map" .) -}}
 {{- fail "serviceAccount must be a map. Set serviceAccount.create=false to disable creation." -}}
+{{- else if and (hasKey . "create") (not (kindIs "bool" .create)) -}}
+{{- fail "serviceAccount.create must be a boolean. For an existing account, use --set serviceAccount.create=false." -}}
 {{- else if dig "create" true . -}}
 true
 {{- end -}}

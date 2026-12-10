@@ -55,6 +55,13 @@ class ServiceAccountFlagsTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("serviceAccount must be a map. Set serviceAccount.create=false", result.stderr)
 
+    def test_string_flag_rejects_false_for_account_creation(self):
+        result = self.render("--set-string", "serviceAccount.create=false",
+                             "--set", "serviceAccount.name=external-sa")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("serviceAccount.create must be a boolean", result.stderr)
+        self.assertIn("--set serviceAccount.create=false", result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
