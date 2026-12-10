@@ -15,7 +15,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-"""Compare rendered manifest bytes with the previous extraContainers renderer."""
+"""Check extraContainers expansion and byte compatibility with each Helm CLI."""
 
 import base64
 import os
@@ -110,6 +110,35 @@ class ExtraContainersTest(unittest.TestCase):
             "viewer": "StaticContainerViewerKey12345",
         }}}
         self.assertEqual(self.render(values), self.render(values, baseline=True))
+
+    def test_templates_with_the_real_helm_cli(self):
+        fixture = self.chart / "tests/extra-containers/templated.yaml"
+        values = yaml.safe_load(fixture.read_text(encoding="utf-8"))
+        for kind in ("Deployment", "DaemonSet"):
+            with self.subTest(kind=kind):
+                workload = yaml.safe_load(self.render(
+                    {**values, "useDaemonSet": kind == "DaemonSet"}, workload_only=True,
+                ))
+                self.assertEqual(workload["kind"], kind)
+                sidecars = workload["spec"]["template"]["spec"]["containers"][1:]
+                self.assertEqual(sidecars, [{
+                    "name": "log-shipper",
+                    "image": "example.com/shipper:1.2.3",
+                    "env": [
+                        {"name": "RELEASE", "value": "sidecars"},
+                        {"name": "FULLNAME", "value": workload["metadata"]["name"]},
+                        {"name": "NAMESPACE", "value": "sidecar-tests"},
+                    ],
+                    "args": ['echo "sidecars"\necho "1.2.3"\n'],
+                }])
+
+    def test_escaped_expressions_with_the_real_helm_cli(self):
+        fixture = self.chart / "tests/extra-containers/escaped.yaml"
+        values = yaml.safe_load(fixture.read_text(encoding="utf-8"))
+        workload = yaml.safe_load(self.render(values, workload_only=True))
+        container = workload["spec"]["template"]["spec"]["containers"][1]
+        self.assertEqual(container["command"], ["sh", "-c"])
+        self.assertEqual(container["args"], ["{{ ... }}", "{{ .Values.keepThisLiteral }}"])
 
 
 if __name__ == "__main__":

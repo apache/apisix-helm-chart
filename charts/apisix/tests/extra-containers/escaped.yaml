@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+extraContainers:
+  - name: literal
+    image: busybox:1.28
+    command: ["sh", "-c"]
+    args:
+      - '{{ "{{ ... }}" }}'
+      - '{{ "{{ .Values.keepThisLiteral }}" }}'

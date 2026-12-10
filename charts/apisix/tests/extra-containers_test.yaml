@@ -53,27 +53,14 @@ tests:
 
   - it: evaluates templates with the root context in a Deployment
     template: deployment.yaml
-    set: &templatedSidecar
-      sidecarImage:
-        repository: example.com/shipper
-        tag: 1.2.3
-      extraContainers:
-        - name: log-shipper
-          image: '{{ .Values.sidecarImage.repository }}:{{ .Values.sidecarImage.tag }}'
-          env:
-            - name: RELEASE
-              value: '{{ .Release.Name }}'
-            - name: FULLNAME
-              value: '{{ include "apisix.fullname" . }}'
-            - name: NAMESPACE
-              value: '{{ .Release.Namespace }}'
-          args:
-            - |
-              echo "{{ .Release.Name }}"
-              echo "{{ .Values.sidecarImage.tag }}"
+    values:
+      - extra-containers/templated.yaml
     asserts:
       - isKind:
           of: Deployment
+      - equal: &workloadName
+          path: metadata.name
+          value: &fullname sidecars-apisix
       - lengthEqual: &twoContainers
           path: spec.template.spec.containers
           count: 2
@@ -86,7 +73,7 @@ tests:
               - name: RELEASE
                 value: sidecars
               - name: FULLNAME
-                value: sidecars-apisix
+                value: *fullname
               - name: NAMESPACE
                 value: sidecar-tests
             args:
@@ -96,25 +83,21 @@ tests:
 
   - it: evaluates the same root context in a DaemonSet
     template: deployment.yaml
+    values:
+      - extra-containers/templated.yaml
     set:
-      <<: *templatedSidecar
       useDaemonSet: true
     asserts:
       - isKind:
           of: DaemonSet
+      - equal: *workloadName
       - lengthEqual: *twoContainers
       - equal: *renderedSidecar
 
   - it: preserves intentionally escaped literal template expressions
     template: deployment.yaml
-    set:
-      extraContainers:
-        - name: literal
-          image: busybox:1.28
-          command: ["sh", "-c"]
-          args:
-            - '{{ "{{ ... }}" }}'
-            - '{{ "{{ .Values.keepThisLiteral }}" }}'
+    values:
+      - extra-containers/escaped.yaml
     asserts:
       - equal:
           path: spec.template.spec.containers[1].command
