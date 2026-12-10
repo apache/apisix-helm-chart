@@ -6,7 +6,9 @@ import json
 import os
 from pathlib import Path
 import secrets
+import shutil
 import subprocess
+import tempfile
 import unittest
 
 import yaml
@@ -38,14 +40,13 @@ class HostNetworkUpgradeTest(unittest.TestCase):
         upgrade = [helm, "upgrade", release, str(CHART), *namespace, "--reuse-values", "--skip-crds"]
         subprocess.run(upgrade, check=True)
 
-        def stored_pod_spec():
+        def stored_deployment():
             manifest = subprocess.check_output([helm, "get", "manifest", release, *namespace])
-            pods = [doc["spec"]["template"]["spec"] for doc in yaml.safe_load_all(manifest)
-                    if doc and doc["kind"] == "Deployment"]
-            self.assertEqual(len(pods), 1)
-            return pods[0]
+            deployments = [doc for doc in yaml.safe_load_all(manifest) if doc and doc["kind"] == "Deployment"]
+            self.assertEqual(len(deployments), 1)
+            return deployments[0]
 
-        pod = stored_pod_spec()
+        pod = stored_deployment()["spec"]["template"]["spec"]
         self.assertNotIn("hostNetwork", pod)
         self.assertNotIn("dnsPolicy", pod)
 
@@ -66,9 +67,67 @@ class HostNetworkUpgradeTest(unittest.TestCase):
                 self.assertIn("deployment.hostNetwork must be a boolean", result.stderr)
 
         subprocess.run([*upgrade, "--set", "deployment.hostNetwork=true"], check=True)
-        pod = stored_pod_spec()
+        deployment = stored_deployment()
+        pod = deployment["spec"]["template"]["spec"]
         self.assertIs(pod["hostNetwork"], True)
         self.assertEqual(pod["dnsPolicy"], "ClusterFirstWithHostNet")
+        self.check_failed_upgrade_rolls_back(helm, release, namespace, deployment)
+
+    def check_failed_upgrade_rolls_back(self, helm, release, namespace, deployment):
+        nodes = json.loads(subprocess.check_output(["kubectl", "get", "nodes", "-o", "json"]))["items"]
+        self.assertEqual(len(nodes), 1, "this regression requires a single-node kind cluster")
+        pause_image = next(name for image in nodes[0]["status"]["images"] for name in image["names"]
+                           if name.startswith("registry.k8s.io/pause:"))
+
+        # Record a healthy pause Pod template in Helm's release history for the rollback.
+        # Keep the chart's Deployment strategy, host network and port declarations.
+        deployment["spec"]["replicas"] = 1
+        for container in deployment["spec"]["template"]["spec"]["containers"]:
+            container["image"] = pause_image
+            container["imagePullPolicy"] = "Never"
+            for key in ("args", "readinessProbe", "livenessProbe"):
+                container.pop(key, None)
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = Path(directory) / "controller"
+            shutil.copytree(CHART, fixture)
+            (fixture / "templates/deployment.yaml").write_text(yaml.safe_dump(deployment), encoding="utf-8")
+            subprocess.run([helm, "upgrade", release, str(fixture), *namespace, "--reuse-values",
+                            "--set", "deployment.replicas=1"], check=True)
+
+        kubectl = ["kubectl", *namespace]
+        target = "deployment/" + deployment["metadata"]["name"]
+
+        def ready_pod():
+            subprocess.run([*kubectl, "rollout", "status", target, "--timeout=90s"], check=True)
+            pods = json.loads(subprocess.check_output([*kubectl, "get", "pods", "-o", "json"]))["items"]
+            active = [p for p in pods if not p["metadata"].get("deletionTimestamp")]
+            self.assertEqual(len(active), 1)
+            pod = active[0]
+            self.assertIs(pod["spec"]["hostNetwork"], True)
+            self.assertEqual({c["image"] for c in pod["spec"]["containers"]}, {pause_image})
+            self.assertCountEqual([p["hostPort"] for c in pod["spec"]["containers"] for p in c["ports"]],
+                                  [8080, 3001])
+            self.assertIn(("Ready", "True"), [(c["type"], c["status"]) for c in pod["status"]["conditions"]])
+            return pod["metadata"]["uid"]
+
+        original_uid = ready_pod()
+        history = [helm, "history", release, *namespace, "-o", "json"]
+        previous = json.loads(subprocess.check_output(history))[-1]["revision"]
+        version = subprocess.check_output([helm, "version", "--short"], text=True)
+        rollback = "--rollback-on-failure" if version.startswith("v4.") else "--atomic"
+        failed = subprocess.run([
+            helm, "upgrade", release, str(CHART), *namespace, "--reuse-values", "--wait", rollback, "--timeout", "30s",
+            "--set", "deployment.image.repository=registry.invalid/hostnetwork-unavailable",
+            "--set", "deployment.image.pullPolicy=Never",
+        ], capture_output=True, text=True)
+        revisions = json.loads(subprocess.check_output(history))
+        self.assertNotEqual(failed.returncode, 0, f"unready upgrade succeeded: {revisions[-1]}")
+        self.assertEqual([(r["revision"], r["status"]) for r in revisions[-2:]],
+                         [(previous + 1, "failed"), (previous + 2, "deployed")], failed.stderr)
+        self.assertRegex(revisions[-2]["description"], "deadline exceeded|timed out", failed.stderr)
+        self.assertEqual(revisions[-1]["description"], f"Rollback to {previous}")
+        self.assertEqual(ready_pod(), original_uid, "the previous revision must stay ready during the failed surge")
+        print(f"Upgrade exited {failed.returncode}, revision {previous + 2} rolled back to {previous}", flush=True)
 
 
 if __name__ == "__main__":
