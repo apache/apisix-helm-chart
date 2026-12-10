@@ -84,9 +84,19 @@ deployment:
   adcContainer:
     image:
       repository: ghcr.io/api7/adc
-      tag: "0.27.1"
+      tag: "0.33.1"
     config:
       logLevel: "info"
+    # Probes against the adc status endpoint (/healthz/ready on port 3001).
+    # Only the timing fields are configurable.
+    livenessProbe:
+      initialDelaySeconds: 10
+      periodSeconds: 10
+      timeoutSeconds: 10
+    readinessProbe:
+      initialDelaySeconds: 5
+      periodSeconds: 5
+      timeoutSeconds: 10
 
 config:
   logLevel: "info"
