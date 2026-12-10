@@ -15,11 +15,10 @@ HELM = os.environ.get("HELM_BIN", os.environ.get("HELM", "helm"))
 
 
 class ServiceAccountFlagsTest(unittest.TestCase):
-    def render(self, create, flag, name):
+    def render(self, *flags):
         return subprocess.run(
             [HELM, "template", "service-account-test", str(CHART),
-             "--namespace", "ingress-test", "--set", f"serviceAccount.create={create}",
-             flag, f"serviceAccount.name={name}"],
+             "--namespace", "ingress-test", *flags],
             capture_output=True, text=True,
         )
 
@@ -28,7 +27,8 @@ class ServiceAccountFlagsTest(unittest.TestCase):
         for create in ("true", "false"):
             for name in ("123", "true", "false", "null", "yes", "on", "2.5"):
                 with self.subTest(create=create, name=name):
-                    result = self.render(create, "--set-string", name)
+                    result = self.render("--set", f"serviceAccount.create={create}",
+                                         "--set-string", f"serviceAccount.name={name}")
                     self.assertEqual(result.returncode, 0, result.stderr)
                     docs = [doc for doc in yaml.safe_load_all(result.stdout) if doc]
                     accounts = [doc["metadata"]["name"] for doc in docs
@@ -45,9 +45,15 @@ class ServiceAccountFlagsTest(unittest.TestCase):
     def test_set_flag_rejects_numeric_names(self):
         for create in ("true", "false"):
             with self.subTest(create=create):
-                result = self.render(create, "--set", "123")
+                result = self.render("--set", f"serviceAccount.create={create}",
+                                     "--set", "serviceAccount.name=123")
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("serviceAccount.name must be a string", result.stderr)
+
+    def test_set_flag_rejects_false_in_place_of_account_settings(self):
+        result = self.render("--set", "serviceAccount=false")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("serviceAccount must be a map. Set serviceAccount.create=false", result.stderr)
 
 
 if __name__ == "__main__":
