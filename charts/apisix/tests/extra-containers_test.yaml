@@ -1,0 +1,107 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: APISIX extra containers
+release:
+  name: sidecars
+  namespace: sidecar-tests
+templates:
+  - "*.yaml"
+tests:
+  - it: renders only the APISIX container by default
+    template: deployment.yaml
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.containers
+          count: 1
+      - equal:
+          path: spec.template.spec.containers[0].name
+          value: apisix
+
+  - it: appends static containers in order and preserves their fields
+    template: deployment.yaml
+    values:
+      - extra-containers/static.yaml
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.containers
+          count: 3
+      - equal:
+          path: spec.template.spec.containers[1]
+          value:
+            name: log-shipper
+            image: example.com/shipper:1.2.3
+            command: ["sh", "-c"]
+            args:
+              - |
+                echo 'ready'
+                exec tail -F /logs/access.log
+            env:
+              - name: STATIC_VALUE
+                value: "00123"
+            volumeMounts:
+              - name: logs
+                mountPath: /logs
+                readOnly: true
+            resources:
+              requests:
+                cpu: 10m
+                memory: 16Mi
+      - equal:
+          path: spec.template.spec.containers[2]
+          value:
+            name: metrics
+            image: example.com/metrics:4.5.6
+
+  - it: evaluates templates with the root context in a Deployment
+    template: deployment.yaml
+    values:
+      - extra-containers/templated.yaml
+    asserts:
+      - isKind:
+          of: Deployment
+      - equal: &workloadName
+          path: metadata.name
+          value: &fullname sidecars-apisix
+      - lengthEqual: &twoContainers
+          path: spec.template.spec.containers
+          count: 2
+      - equal: &renderedSidecar
+          path: spec.template.spec.containers[1]
+          value:
+            name: log-shipper
+            image: example.com/shipper:1.2.3
+            env:
+              - name: RELEASE
+                value: sidecars
+              - name: FULLNAME
+                value: *fullname
+              - name: NAMESPACE
+                value: sidecar-tests
+            args:
+              - |
+                echo "sidecars"
+                echo "1.2.3"
+
+  - it: evaluates the same root context in a DaemonSet
+    template: deployment.yaml
+    values:
+      - extra-containers/templated.yaml
+    set:
+      useDaemonSet: true
+    asserts:
+      - isKind:
+          of: DaemonSet
+      - equal: *workloadName
+      - lengthEqual: *twoContainers
+      - equal: *renderedSidecar
+
+  - it: preserves intentionally escaped literal template expressions
+    template: deployment.yaml
+    values:
+      - extra-containers/escaped.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[1].command
+          value: ["sh", "-c"]
+      - equal:
+          path: spec.template.spec.containers[1].args
+          value: ["{{ ... }}", "{{ .Values.keepThisLiteral }}"]
