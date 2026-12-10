@@ -174,5 +174,5 @@ spec:
       {{- end }}
       securityContext:
         {{- toYaml .Values.deployment.podSecurityContext | nindent 8 }}
-      serviceAccountName: {{ .Release.Name }}
+      serviceAccountName: {{ include "apisix-ingress-controller-manager.serviceAccountName" . | toYaml }}
       terminationGracePeriodSeconds: 10

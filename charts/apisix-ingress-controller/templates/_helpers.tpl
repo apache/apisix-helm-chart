@@ -39,6 +39,39 @@ If release name contains chart name it will be used as a full name.
 {{- end }}
 {{- end }}
 {{/*
+Older releases lack serviceAccount defaults on --reuse-values upgrades. They
+created a ServiceAccount named after the release. Return "true" to create it,
+or an empty string to use an existing account.
+*/}}
+{{- define "apisix-ingress-controller-manager.createServiceAccount" -}}
+{{- if kindIs "invalid" . -}}
+true
+{{- else if not (kindIs "map" .) -}}
+{{- fail "serviceAccount must be a map. Set serviceAccount.create=false to disable creation." -}}
+{{- else if and (hasKey . "create") (not (kindIs "bool" .create)) -}}
+{{- fail "serviceAccount.create must be a boolean. For an existing account, use --set serviceAccount.create=false." -}}
+{{- else if dig "create" true . -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{- define "apisix-ingress-controller-manager.serviceAccountName" -}}
+{{- $create := include "apisix-ingress-controller-manager.createServiceAccount" .Values.serviceAccount -}}
+{{- $name := (.Values.serviceAccount).name -}}
+{{- if not (or (kindIs "invalid" $name) (kindIs "string" $name)) -}}
+{{- fail "serviceAccount.name must be a string" -}}
+{{- end -}}
+{{- $name = trim (default "" $name) -}}
+{{- if $name -}}
+{{- $name -}}
+{{- else if $create -}}
+{{- .Release.Name -}}
+{{- else -}}
+{{- "default" -}}
+{{- end -}}
+{{- end }}
+
+{{/*
 Create chart name and version as used by the chart label.
 */}}
 {{- define "apisix-ingress-controller-manager.chart" -}}
