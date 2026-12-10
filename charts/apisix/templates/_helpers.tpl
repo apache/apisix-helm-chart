@@ -522,9 +522,9 @@ GatewayProxy that does not exist.
 {{- $value := .value -}}
 {{- if and (typeIs "string" $value) (contains "{{" $value) -}}
   {{- $result := tpl $value .root -}}
-  {{- /* HTTP and TCP probes also accept a port name; gRPC and container ports require an integer. */ -}}
+  {{- /* HTTP and TCP actions accept numeric or named ports. gRPC and container ports require integers. */ -}}
   {{- $integerPort := or (has .path (list "/ports/containerPort" "/ports/hostPort")) (regexMatch "^/(readinessProbe|livenessProbe|startupProbe)/grpc/port$" .path) -}}
-  {{- $intOrStringPort := regexMatch "^/(readinessProbe|livenessProbe|startupProbe)/(httpGet|tcpSocket)/port$" .path -}}
+  {{- $intOrStringPort := regexMatch "^/(readinessProbe|livenessProbe|startupProbe|lifecycle/(postStart|preStop))/(httpGet|tcpSocket)/port$" .path -}}
   {{- if or $integerPort $intOrStringPort -}}
     {{- $decimal := trim $result -}}
     {{- if regexMatch "^[0-9]+$" $decimal -}}

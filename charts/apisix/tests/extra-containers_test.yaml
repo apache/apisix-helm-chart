@@ -134,6 +134,30 @@ tests:
           path: spec.template.spec.containers[1].startupProbe.grpc.port
           value: 18080
 
+  - it: renders numeric HTTP ports as integers in both lifecycle hooks
+    template: deployment.yaml
+    values: [extra-containers/ports.yaml]
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[1].lifecycle.postStart.httpGet.port
+          value: 18080
+      - equal:
+          path: spec.template.spec.containers[1].lifecycle.preStop.httpGet.port
+          value: 18080
+
+  - it: preserves named HTTP ports in both lifecycle hooks
+    template: deployment.yaml
+    values: [extra-containers/ports.yaml]
+    set:
+      sidecarHookPort: metrics
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[1].lifecycle.postStart.httpGet.port
+          value: metrics
+      - equal:
+          path: spec.template.spec.containers[1].lifecycle.preStop.httpGet.port
+          value: metrics
+
   - it: preserves named HTTP and TCP probe ports rendered by templates
     template: deployment.yaml
     set:

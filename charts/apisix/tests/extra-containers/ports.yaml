@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 sidecarPort: 8080
+sidecarHookPort: 18080
 extraContainers:
   - name: metrics
     image: example.com/metrics:1
@@ -17,6 +18,15 @@ extraContainers:
     startupProbe:
       grpc:
         port: '1{{ .Values.sidecarPort }}'
+    lifecycle:
+      postStart:
+        httpGet:
+          path: /start
+          port: '{{ .Values.sidecarHookPort }}'
+      preStop:
+        httpGet:
+          path: /drain
+          port: '{{ .Values.sidecarHookPort }}'
     env:
       - name: METRICS_PORT
         value: '1{{ .Values.sidecarPort }}'
