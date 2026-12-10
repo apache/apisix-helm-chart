@@ -1,0 +1,139 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: APISIX ConfigMap whitespace
+templates:
+  - configmap.yaml
+tests:
+  - it: renders chart defaults without trailing whitespace
+    asserts: &cleanConfig
+      - isKind:
+          of: ConfigMap
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: '\S'
+      - notMatchRegex:
+          path: data["config.yaml"]
+          pattern: '(?m)[ \t]+$'
+  - it: accepts an unset trusted address list
+    values:
+      - configmap-whitespace/trusted-unset.yaml
+    asserts: *cleanConfig
+  - it: renders traditional with bundled etcd and default trusted addresses
+    values:
+      - configmap-whitespace/traditional.yaml
+      - configmap-whitespace/bundled-etcd.yaml
+    asserts: *cleanConfig
+  - it: renders traditional with bundled etcd and explicit trusted addresses
+    values:
+      - configmap-whitespace/traditional.yaml
+      - configmap-whitespace/bundled-etcd.yaml
+      - configmap-whitespace/trusted-addresses.yaml
+    asserts: *cleanConfig
+  - it: renders traditional with bundled etcd and empty trusted addresses
+    values:
+      - configmap-whitespace/traditional.yaml
+      - configmap-whitespace/bundled-etcd.yaml
+      - configmap-whitespace/trusted-empty.yaml
+    asserts: *cleanConfig
+  - it: renders traditional with external etcd and default trusted addresses
+    values:
+      - configmap-whitespace/traditional.yaml
+      - configmap-whitespace/external-etcd.yaml
+    asserts: *cleanConfig
+  - it: renders traditional with external etcd and explicit trusted addresses
+    values:
+      - configmap-whitespace/traditional.yaml
+      - configmap-whitespace/external-etcd.yaml
+      - configmap-whitespace/trusted-addresses.yaml
+    asserts: *cleanConfig
+  - it: renders traditional with external etcd and empty trusted addresses
+    values:
+      - configmap-whitespace/traditional.yaml
+      - configmap-whitespace/external-etcd.yaml
+      - configmap-whitespace/trusted-empty.yaml
+    asserts: *cleanConfig
+  - it: renders control-plane with bundled etcd and default trusted addresses
+    values:
+      - configmap-whitespace/control-plane.yaml
+      - configmap-whitespace/bundled-etcd.yaml
+    asserts: *cleanConfig
+  - it: renders control-plane with bundled etcd and explicit trusted addresses
+    values:
+      - configmap-whitespace/control-plane.yaml
+      - configmap-whitespace/bundled-etcd.yaml
+      - configmap-whitespace/trusted-addresses.yaml
+    asserts: *cleanConfig
+  - it: renders control-plane with bundled etcd and empty trusted addresses
+    values:
+      - configmap-whitespace/control-plane.yaml
+      - configmap-whitespace/bundled-etcd.yaml
+      - configmap-whitespace/trusted-empty.yaml
+    asserts: *cleanConfig
+  - it: renders control-plane with external etcd and default trusted addresses
+    values:
+      - configmap-whitespace/control-plane.yaml
+      - configmap-whitespace/external-etcd.yaml
+    asserts: *cleanConfig
+  - it: renders control-plane with external etcd and explicit trusted addresses
+    values:
+      - configmap-whitespace/control-plane.yaml
+      - configmap-whitespace/external-etcd.yaml
+      - configmap-whitespace/trusted-addresses.yaml
+    asserts: *cleanConfig
+  - it: renders control-plane with external etcd and empty trusted addresses
+    values:
+      - configmap-whitespace/control-plane.yaml
+      - configmap-whitespace/external-etcd.yaml
+      - configmap-whitespace/trusted-empty.yaml
+    asserts: *cleanConfig
+  - it: renders data-plane with bundled etcd and default trusted addresses
+    values:
+      - configmap-whitespace/data-plane.yaml
+      - configmap-whitespace/bundled-etcd.yaml
+    asserts: *cleanConfig
+  - it: renders data-plane with bundled etcd and explicit trusted addresses
+    values:
+      - configmap-whitespace/data-plane.yaml
+      - configmap-whitespace/bundled-etcd.yaml
+      - configmap-whitespace/trusted-addresses.yaml
+    asserts: *cleanConfig
+  - it: renders data-plane with bundled etcd and empty trusted addresses
+    values:
+      - configmap-whitespace/data-plane.yaml
+      - configmap-whitespace/bundled-etcd.yaml
+      - configmap-whitespace/trusted-empty.yaml
+    asserts: *cleanConfig
+  - it: renders data-plane with external etcd and default trusted addresses
+    values:
+      - configmap-whitespace/data-plane.yaml
+      - configmap-whitespace/external-etcd.yaml
+    asserts: *cleanConfig
+  - it: renders data-plane with external etcd and explicit trusted addresses
+    values:
+      - configmap-whitespace/data-plane.yaml
+      - configmap-whitespace/external-etcd.yaml
+      - configmap-whitespace/trusted-addresses.yaml
+    asserts: *cleanConfig
+  - it: renders data-plane with external etcd and empty trusted addresses
+    values:
+      - configmap-whitespace/data-plane.yaml
+      - configmap-whitespace/external-etcd.yaml
+      - configmap-whitespace/trusted-empty.yaml
+    asserts: *cleanConfig
+  - it: renders standalone mode
+    values:
+      - configmap-whitespace/standalone.yaml
+      - configmap-whitespace/external-etcd.yaml
+    asserts: *cleanConfig
+  - it: renders a traditional deployment with the YAML provider
+    values:
+      - configmap-whitespace/traditional-yaml.yaml
+      - configmap-whitespace/external-etcd.yaml
+    asserts: *cleanConfig
+  - it: renders a full custom configuration
+    values:
+      - configmap-whitespace/full-custom-config.yaml
+    asserts: *cleanConfig
+  - it: renders optional configuration sections
+    values:
+      - configmap-whitespace/optional-sections.yaml
+    asserts: *cleanConfig

@@ -31,7 +31,6 @@ jobs:
               --workdir /workdir/charts/apisix \
               quay.io/helmpack/chart-testing:v3.13.0 sh -c 'helm dependency update \
                && cd ../.. \
-               && python3 test/render/gatewayproxy-name.py \
                && helm repo add bitnami https://charts.bitnami.com/bitnami \
                && helm repo add apisix https://apache.github.io/apisix-helm-chart \
                && ct lint \
@@ -120,25 +119,17 @@ jobs:
           "$HELM" repo add apisix https://apache.github.io/apisix-helm-chart
           "$HELM" dependency build charts/apisix
 
-      - name: Render tests
-        run: test/render/admin-credentials.sh
-
-      - name: Render tests (etcd access)
-        run: test/render/etcd-access.sh
-
-      - name: Install ConfigMap render test dependencies
-        run: |
-          python3 -m pip install PyYAML==6.0.3
-          curl -fsSLO https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v5.8.1/kustomize_v5.8.1_linux_amd64.tar.gz
-          echo "029a7f0f4e1932c52a0476cf02a0fd855c0bb85694b82c338fc648dcb53a819d  kustomize_v5.8.1_linux_amd64.tar.gz" | sha256sum -c
-          mkdir -p "$RUNNER_TEMP/kustomize"
-          tar -xzf kustomize_v5.8.1_linux_amd64.tar.gz -C "$RUNNER_TEMP/kustomize"
-          echo "$RUNNER_TEMP/kustomize" >> "$GITHUB_PATH"
-
-      - name: Render tests (ConfigMap whitespace)
+      - name: Compare Helm and Kustomize ConfigMap output
         env:
           HELM_BIN: ${{ env.HELM }}
-        run: python3 test/render/configmap-whitespace.py
+        run: |
+          python3 -m venv "$RUNNER_TEMP/kustomize-python"
+          "$RUNNER_TEMP/kustomize-python/bin/python" -m pip install PyYAML==6.0.4
+          curl -fsSLo "$RUNNER_TEMP/kustomize.tar.gz" https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v5.8.1/kustomize_v5.8.1_linux_amd64.tar.gz
+          echo "029a7f0f4e1932c52a0476cf02a0fd855c0bb85694b82c338fc648dcb53a819d  $RUNNER_TEMP/kustomize.tar.gz" | sha256sum -c
+          mkdir -p "$RUNNER_TEMP/kustomize"
+          tar -xzf "$RUNNER_TEMP/kustomize.tar.gz" -C "$RUNNER_TEMP/kustomize"
+          KUSTOMIZE_BIN="$RUNNER_TEMP/kustomize/kustomize" "$RUNNER_TEMP/kustomize-python/bin/python" test/integration/configmap-kustomize.py
 
       - name: Create Kubernetes cluster
         uses: ./.github/actions/setup-kind
@@ -185,9 +176,6 @@ jobs:
           "$HELM" repo add apisix https://apache.github.io/apisix-helm-chart
           "$HELM" dependency build charts/apisix
 
-      - name: Render tests
-        run: test/render/data-encryption.sh
-
       - name: Create Kubernetes cluster
         uses: ./.github/actions/setup-kind
         with:
@@ -196,3 +184,44 @@ jobs:
 
       - name: End-to-end tests
         run: test/e2e/data-encryption.sh
+
+  unit-tests:
+    name: Chart template unit tests
+    runs-on: ubuntu-latest
+    steps:
+
+      - name: Checkout
+        uses: actions/checkout@v2
+
+      - name: Install Helm v3.22.1
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/helm.tar.gz" https://get.helm.sh/helm-v3.22.1-linux-amd64.tar.gz
+          echo "896cf63684a42a723d61c980369d6e588330927deb13676ca0d85006dd6da0ea  $RUNNER_TEMP/helm.tar.gz" | sha256sum -c
+          mkdir -p "$RUNNER_TEMP/helm"
+          tar -xzf "$RUNNER_TEMP/helm.tar.gz" -C "$RUNNER_TEMP/helm"
+          echo "$RUNNER_TEMP/helm/linux-amd64" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/helm/linux-amd64/helm" version --short
+
+      - name: Install helm-unittest v1.3.0
+        run: helm plugin install https://github.com/helm-unittest/helm-unittest.git --version v1.3.0
+
+      - name: Build chart dependencies
+        run: |
+          helm repo add bitnami https://charts.bitnami.com/bitnami
+          helm repo add apisix https://apache.github.io/apisix-helm-chart
+          helm dependency build charts/apisix
+
+      - name: Run unit tests
+        run: |
+          helm unittest charts/apisix --file "tests/**/*_test.yaml"
+          helm unittest charts/apisix-ingress-controller --file "tests/**/*_test.yaml"
+
+      - name: Run old reused values unit tests
+        run: |
+          legacy_chart="$RUNNER_TEMP/apisix-old-values"
+          legacy_suite="tests/etcd-access_old-values.yaml"
+          python3 -m venv "$RUNNER_TEMP/old-values-python"
+          "$RUNNER_TEMP/old-values-python/bin/python" -m pip install PyYAML==6.0.4
+          "$RUNNER_TEMP/old-values-python/bin/python" test/prepare-old-values-chart.py "$legacy_chart"
+          test -s "$legacy_chart/$legacy_suite"
+          helm unittest "$legacy_chart" --file "$legacy_suite"

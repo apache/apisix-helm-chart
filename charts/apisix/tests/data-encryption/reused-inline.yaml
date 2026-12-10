@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0
+# Keep only the explicit override; do not merge in any new chart defaults.
+apisix:
+  dataEncryption:
+    enableEncryptFields: null
+    keyring:
+      - AbCdEfGhIjKlMnOp
+      - qeddd145sfvddff3
+    secretName: null
+    secretKeys: null

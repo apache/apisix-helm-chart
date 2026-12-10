@@ -1,0 +1,854 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: GatewayProxy names
+release:
+  name: gatewayproxy-test
+tests:
+- it: unset, createDefault=false
+  set:
+    gatewayProxy.createDefault: false
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: ingress-class.yaml
+  - hasDocuments:
+      count: 0
+    template: gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: ingress-class.yaml
+  - notExists:
+      path: $[?(@.kind == "GatewayProxy")]
+  - notExists:
+      path: spec.parameters
+    template: ingress-class.yaml
+- it: empty, createDefault=false
+  set:
+    gatewayProxy.createDefault: false
+    gatewayProxy.name: ''
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: ingress-class.yaml
+  - hasDocuments:
+      count: 0
+    template: gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: ingress-class.yaml
+  - notExists:
+      path: $[?(@.kind == "GatewayProxy")]
+  - notExists:
+      path: spec.parameters
+    template: ingress-class.yaml
+- it: custom, createDefault=false
+  set:
+    gatewayProxy.createDefault: false
+    gatewayProxy.name: custom
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: ingress-class.yaml
+  - hasDocuments:
+      count: 0
+    template: gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: ingress-class.yaml
+  - notExists:
+      path: $[?(@.kind == "GatewayProxy")]
+  - equal:
+      path: spec.parameters.name
+      value: custom
+    template: ingress-class.yaml
+  - isType:
+      path: spec.parameters.name
+      type: string
+    template: ingress-class.yaml
+- it: release-template, createDefault=false
+  set:
+    gatewayProxy.createDefault: false
+    gatewayProxy.name: '{{ .Release.Name }}-config'
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: ingress-class.yaml
+  - hasDocuments:
+      count: 0
+    template: gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: ingress-class.yaml
+  - notExists:
+      path: $[?(@.kind == "GatewayProxy")]
+  - equal:
+      path: spec.parameters.name
+      value: gatewayproxy-test-config
+    template: ingress-class.yaml
+  - isType:
+      path: spec.parameters.name
+      type: string
+    template: ingress-class.yaml
+- it: empty-template, createDefault=false
+  set:
+    gatewayProxy.createDefault: false
+    gatewayProxy.name: '{{ "" }}'
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: ingress-class.yaml
+  - hasDocuments:
+      count: 0
+    template: gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: ingress-class.yaml
+  - notExists:
+      path: $[?(@.kind == "GatewayProxy")]
+  - notExists:
+      path: spec.parameters
+    template: ingress-class.yaml
+- it: numeric, createDefault=false
+  set:
+    gatewayProxy.createDefault: false
+    gatewayProxy.name: '123'
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: ingress-class.yaml
+  - hasDocuments:
+      count: 0
+    template: gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: ingress-class.yaml
+  - notExists:
+      path: $[?(@.kind == "GatewayProxy")]
+  - equal:
+      path: spec.parameters.name
+      value: '123'
+    template: ingress-class.yaml
+  - isType:
+      path: spec.parameters.name
+      type: string
+    template: ingress-class.yaml
+- it: leading-zero, createDefault=false
+  set:
+    gatewayProxy.createDefault: false
+    gatewayProxy.name: '00123'
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: ingress-class.yaml
+  - hasDocuments:
+      count: 0
+    template: gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: ingress-class.yaml
+  - notExists:
+      path: $[?(@.kind == "GatewayProxy")]
+  - equal:
+      path: spec.parameters.name
+      value: '00123'
+    template: ingress-class.yaml
+  - isType:
+      path: spec.parameters.name
+      type: string
+    template: ingress-class.yaml
+- it: boolean-like, createDefault=false
+  set:
+    gatewayProxy.createDefault: false
+    gatewayProxy.name: 'true'
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: ingress-class.yaml
+  - hasDocuments:
+      count: 0
+    template: gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: ingress-class.yaml
+  - notExists:
+      path: $[?(@.kind == "GatewayProxy")]
+  - equal:
+      path: spec.parameters.name
+      value: 'true'
+    template: ingress-class.yaml
+  - isType:
+      path: spec.parameters.name
+      type: string
+    template: ingress-class.yaml
+- it: null-like, createDefault=false
+  set:
+    gatewayProxy.createDefault: false
+    gatewayProxy.name: 'null'
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: ingress-class.yaml
+  - hasDocuments:
+      count: 0
+    template: gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: ingress-class.yaml
+  - notExists:
+      path: $[?(@.kind == "GatewayProxy")]
+  - equal:
+      path: spec.parameters.name
+      value: 'null'
+    template: ingress-class.yaml
+  - isType:
+      path: spec.parameters.name
+      type: string
+    template: ingress-class.yaml
+- it: numeric-template, createDefault=false
+  set:
+    gatewayProxy.createDefault: false
+    gatewayProxy.name: '{{ "123" }}'
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: ingress-class.yaml
+  - hasDocuments:
+      count: 0
+    template: gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: ingress-class.yaml
+  - notExists:
+      path: $[?(@.kind == "GatewayProxy")]
+  - equal:
+      path: spec.parameters.name
+      value: '123'
+    template: ingress-class.yaml
+  - isType:
+      path: spec.parameters.name
+      type: string
+    template: ingress-class.yaml
+- it: template-context, createDefault=false
+  set:
+    gatewayProxy.createDefault: false
+    gatewayProxy.name: '{{ base .Template.Name | trimSuffix ".yaml" }}-config'
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: ingress-class.yaml
+  - hasDocuments:
+      count: 0
+    template: gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: ingress-class.yaml
+  - notExists:
+      path: $[?(@.kind == "GatewayProxy")]
+  - equal:
+      path: spec.parameters.name
+      value: ingress-class-config
+    template: ingress-class.yaml
+  - isType:
+      path: spec.parameters.name
+      type: string
+    template: ingress-class.yaml
+- it: single-evaluation, createDefault=false
+  set:
+    gatewayProxy.createDefault: false
+    gatewayProxy.name: '{{ if .Values.gatewayProxy.unitTestEvaluated }}{{ fail "gatewayProxy.name evaluated more
+      than once" }}{{ end }}{{ $_ := set .Values.gatewayProxy "unitTestEvaluated" true }}gatewayproxy-once'
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: ingress-class.yaml
+  - hasDocuments:
+      count: 0
+    template: gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: ingress-class.yaml
+  - notExists:
+      path: $[?(@.kind == "GatewayProxy")]
+  - equal:
+      path: spec.parameters.name
+      value: gatewayproxy-once
+    template: ingress-class.yaml
+  - isType:
+      path: spec.parameters.name
+      type: string
+    template: ingress-class.yaml
+- it: unset, createDefault=true
+  set:
+    gatewayProxy.createDefault: true
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: ingress-class.yaml
+  - hasDocuments:
+      count: 1
+    template: gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: ingress-class.yaml
+  - isKind:
+      of: GatewayProxy
+    documentSelector:
+      path: kind
+      value: GatewayProxy
+  - isKind:
+      of: GatewayProxy
+    template: gatewayproxy.yaml
+  - equal:
+      path: spec.parameters.name
+      value: gatewayproxy-test-config
+    template: ingress-class.yaml
+  - isType:
+      path: spec.parameters.name
+      type: string
+    template: ingress-class.yaml
+  - equal:
+      path: metadata.name
+      value: gatewayproxy-test-config
+    template: gatewayproxy.yaml
+  - isType:
+      path: metadata.name
+      type: string
+    template: gatewayproxy.yaml
+- it: empty, createDefault=true
+  set:
+    gatewayProxy.createDefault: true
+    gatewayProxy.name: ''
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: ingress-class.yaml
+  - hasDocuments:
+      count: 1
+    template: gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: ingress-class.yaml
+  - isKind:
+      of: GatewayProxy
+    documentSelector:
+      path: kind
+      value: GatewayProxy
+  - isKind:
+      of: GatewayProxy
+    template: gatewayproxy.yaml
+  - equal:
+      path: spec.parameters.name
+      value: gatewayproxy-test-config
+    template: ingress-class.yaml
+  - isType:
+      path: spec.parameters.name
+      type: string
+    template: ingress-class.yaml
+  - equal:
+      path: metadata.name
+      value: gatewayproxy-test-config
+    template: gatewayproxy.yaml
+  - isType:
+      path: metadata.name
+      type: string
+    template: gatewayproxy.yaml
+- it: custom, createDefault=true
+  set:
+    gatewayProxy.createDefault: true
+    gatewayProxy.name: custom
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: ingress-class.yaml
+  - hasDocuments:
+      count: 1
+    template: gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: ingress-class.yaml
+  - isKind:
+      of: GatewayProxy
+    documentSelector:
+      path: kind
+      value: GatewayProxy
+  - isKind:
+      of: GatewayProxy
+    template: gatewayproxy.yaml
+  - equal:
+      path: spec.parameters.name
+      value: custom
+    template: ingress-class.yaml
+  - isType:
+      path: spec.parameters.name
+      type: string
+    template: ingress-class.yaml
+  - equal:
+      path: metadata.name
+      value: custom
+    template: gatewayproxy.yaml
+  - isType:
+      path: metadata.name
+      type: string
+    template: gatewayproxy.yaml
+- it: release-template, createDefault=true
+  set:
+    gatewayProxy.createDefault: true
+    gatewayProxy.name: '{{ .Release.Name }}-config'
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: ingress-class.yaml
+  - hasDocuments:
+      count: 1
+    template: gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: ingress-class.yaml
+  - isKind:
+      of: GatewayProxy
+    documentSelector:
+      path: kind
+      value: GatewayProxy
+  - isKind:
+      of: GatewayProxy
+    template: gatewayproxy.yaml
+  - equal:
+      path: spec.parameters.name
+      value: gatewayproxy-test-config
+    template: ingress-class.yaml
+  - isType:
+      path: spec.parameters.name
+      type: string
+    template: ingress-class.yaml
+  - equal:
+      path: metadata.name
+      value: gatewayproxy-test-config
+    template: gatewayproxy.yaml
+  - isType:
+      path: metadata.name
+      type: string
+    template: gatewayproxy.yaml
+- it: empty-template, createDefault=true
+  set:
+    gatewayProxy.createDefault: true
+    gatewayProxy.name: '{{ "" }}'
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: ingress-class.yaml
+  - hasDocuments:
+      count: 1
+    template: gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: ingress-class.yaml
+  - isKind:
+      of: GatewayProxy
+    documentSelector:
+      path: kind
+      value: GatewayProxy
+  - isKind:
+      of: GatewayProxy
+    template: gatewayproxy.yaml
+  - equal:
+      path: spec.parameters.name
+      value: gatewayproxy-test-config
+    template: ingress-class.yaml
+  - isType:
+      path: spec.parameters.name
+      type: string
+    template: ingress-class.yaml
+  - equal:
+      path: metadata.name
+      value: gatewayproxy-test-config
+    template: gatewayproxy.yaml
+  - isType:
+      path: metadata.name
+      type: string
+    template: gatewayproxy.yaml
+- it: numeric, createDefault=true
+  set:
+    gatewayProxy.createDefault: true
+    gatewayProxy.name: '123'
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: ingress-class.yaml
+  - hasDocuments:
+      count: 1
+    template: gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: ingress-class.yaml
+  - isKind:
+      of: GatewayProxy
+    documentSelector:
+      path: kind
+      value: GatewayProxy
+  - isKind:
+      of: GatewayProxy
+    template: gatewayproxy.yaml
+  - equal:
+      path: spec.parameters.name
+      value: '123'
+    template: ingress-class.yaml
+  - isType:
+      path: spec.parameters.name
+      type: string
+    template: ingress-class.yaml
+  - equal:
+      path: metadata.name
+      value: '123'
+    template: gatewayproxy.yaml
+  - isType:
+      path: metadata.name
+      type: string
+    template: gatewayproxy.yaml
+- it: leading-zero, createDefault=true
+  set:
+    gatewayProxy.createDefault: true
+    gatewayProxy.name: '00123'
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: ingress-class.yaml
+  - hasDocuments:
+      count: 1
+    template: gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: ingress-class.yaml
+  - isKind:
+      of: GatewayProxy
+    documentSelector:
+      path: kind
+      value: GatewayProxy
+  - isKind:
+      of: GatewayProxy
+    template: gatewayproxy.yaml
+  - equal:
+      path: spec.parameters.name
+      value: '00123'
+    template: ingress-class.yaml
+  - isType:
+      path: spec.parameters.name
+      type: string
+    template: ingress-class.yaml
+  - equal:
+      path: metadata.name
+      value: '00123'
+    template: gatewayproxy.yaml
+  - isType:
+      path: metadata.name
+      type: string
+    template: gatewayproxy.yaml
+- it: boolean-like, createDefault=true
+  set:
+    gatewayProxy.createDefault: true
+    gatewayProxy.name: 'true'
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: ingress-class.yaml
+  - hasDocuments:
+      count: 1
+    template: gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: ingress-class.yaml
+  - isKind:
+      of: GatewayProxy
+    documentSelector:
+      path: kind
+      value: GatewayProxy
+  - isKind:
+      of: GatewayProxy
+    template: gatewayproxy.yaml
+  - equal:
+      path: spec.parameters.name
+      value: 'true'
+    template: ingress-class.yaml
+  - isType:
+      path: spec.parameters.name
+      type: string
+    template: ingress-class.yaml
+  - equal:
+      path: metadata.name
+      value: 'true'
+    template: gatewayproxy.yaml
+  - isType:
+      path: metadata.name
+      type: string
+    template: gatewayproxy.yaml
+- it: null-like, createDefault=true
+  set:
+    gatewayProxy.createDefault: true
+    gatewayProxy.name: 'null'
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: ingress-class.yaml
+  - hasDocuments:
+      count: 1
+    template: gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: ingress-class.yaml
+  - isKind:
+      of: GatewayProxy
+    documentSelector:
+      path: kind
+      value: GatewayProxy
+  - isKind:
+      of: GatewayProxy
+    template: gatewayproxy.yaml
+  - equal:
+      path: spec.parameters.name
+      value: 'null'
+    template: ingress-class.yaml
+  - isType:
+      path: spec.parameters.name
+      type: string
+    template: ingress-class.yaml
+  - equal:
+      path: metadata.name
+      value: 'null'
+    template: gatewayproxy.yaml
+  - isType:
+      path: metadata.name
+      type: string
+    template: gatewayproxy.yaml
+- it: numeric-template, createDefault=true
+  set:
+    gatewayProxy.createDefault: true
+    gatewayProxy.name: '{{ "123" }}'
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: ingress-class.yaml
+  - hasDocuments:
+      count: 1
+    template: gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: ingress-class.yaml
+  - isKind:
+      of: GatewayProxy
+    documentSelector:
+      path: kind
+      value: GatewayProxy
+  - isKind:
+      of: GatewayProxy
+    template: gatewayproxy.yaml
+  - equal:
+      path: spec.parameters.name
+      value: '123'
+    template: ingress-class.yaml
+  - isType:
+      path: spec.parameters.name
+      type: string
+    template: ingress-class.yaml
+  - equal:
+      path: metadata.name
+      value: '123'
+    template: gatewayproxy.yaml
+  - isType:
+      path: metadata.name
+      type: string
+    template: gatewayproxy.yaml
+- it: template-context, createDefault=true
+  set:
+    gatewayProxy.createDefault: true
+    gatewayProxy.name: '{{ base .Template.Name | trimSuffix ".yaml" }}-config'
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: ingress-class.yaml
+  - hasDocuments:
+      count: 1
+    template: gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: ingress-class.yaml
+  - isKind:
+      of: GatewayProxy
+    documentSelector:
+      path: kind
+      value: GatewayProxy
+  - isKind:
+      of: GatewayProxy
+    template: gatewayproxy.yaml
+  - equal:
+      path: spec.parameters.name
+      value: ingress-class-config
+    template: ingress-class.yaml
+  - isType:
+      path: spec.parameters.name
+      type: string
+    template: ingress-class.yaml
+  - equal:
+      path: metadata.name
+      value: ingress-class-config
+    template: gatewayproxy.yaml
+  - isType:
+      path: metadata.name
+      type: string
+    template: gatewayproxy.yaml
+- it: single-evaluation, createDefault=true
+  set:
+    gatewayProxy.createDefault: true
+    gatewayProxy.name: '{{ if .Values.gatewayProxy.unitTestEvaluated }}{{ fail "gatewayProxy.name evaluated more
+      than once" }}{{ end }}{{ $_ := set .Values.gatewayProxy "unitTestEvaluated" true }}gatewayproxy-once'
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: ingress-class.yaml
+  - hasDocuments:
+      count: 1
+    template: gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: ingress-class.yaml
+  - isKind:
+      of: GatewayProxy
+    documentSelector:
+      path: kind
+      value: GatewayProxy
+  - isKind:
+      of: GatewayProxy
+    template: gatewayproxy.yaml
+  - equal:
+      path: spec.parameters.name
+      value: gatewayproxy-once
+    template: ingress-class.yaml
+  - isType:
+      path: spec.parameters.name
+      type: string
+    template: ingress-class.yaml
+  - equal:
+      path: metadata.name
+      value: gatewayproxy-once
+    template: gatewayproxy.yaml
+  - isType:
+      path: metadata.name
+      type: string
+    template: gatewayproxy.yaml

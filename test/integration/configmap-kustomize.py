@@ -16,7 +16,7 @@
 # limitations under the License.
 #
 # Run after `helm dependency build charts/apisix`. Requires PyYAML and kustomize.
-# HELM_BIN and KUSTOMIZE_BIN select the binaries, as in gatewayproxy-name.py.
+# HELM_BIN and KUSTOMIZE_BIN select the binaries used for the comparison.
 import os
 from pathlib import Path
 import shutil
@@ -25,57 +25,6 @@ import tempfile
 import unittest
 
 import yaml
-
-
-def cases():
-    # No values file or inline overrides for this case: exercise real defaults.
-    yield "defaults", {}
-    yield "trusted-addresses-unset", {"apisix": {"trustedAddresses": None}}
-    for role in ("traditional", "control_plane", "data_plane"):
-        for etcd in (True, False):
-            for trusted in ("default", "explicit", "empty"):
-                values = {
-                    "apisix": {"deployment": {"role": role}},
-                    "etcd": {"enabled": etcd},
-                }
-                if trusted != "default":
-                    values["apisix"]["trustedAddresses"] = (
-                        ["10.0.0.0/8", "192.168.0.0/16"] if trusted == "explicit" else []
-                    )
-                yield f"{role}-etcd-{etcd}-trusted-{trusted}", values
-    yield "standalone", {
-        "apisix": {"deployment": {"mode": "standalone"}},
-        "etcd": {"enabled": False},
-    }
-    yield "traditional-yaml", {
-        "apisix": {"deployment": {"role_traditional": {"config_provider": "yaml"}}},
-        "etcd": {"enabled": False},
-    }
-    yield "full-custom-config", {
-        "apisix": {"fullCustomConfig": {
-            "enabled": True,
-            "config": {"apisix": {"node_listen": [9080]},
-                       "nginx_config": {"main_configuration_snippet": "env EXAMPLE;\nenv OTHER;\n"},
-                       "deployment": {"role": "data_plane",
-                                      "role_data_plane": {"config_provider": "yaml"}}},
-        }},
-        "etcd": {"enabled": False},
-    }
-    yield "optional-sections", {
-        "apisix": {
-            "dns": {"resolvers": ["1.1.1.1", "8.8.8.8"]},
-            "plugins": ["proxy-rewrite", "prometheus"],
-            "stream_plugins": ["ip-restriction"],
-            "prometheus": {"enabled": True},
-            "discovery": {"enabled": True, "registry": {"dns": {}, "consul": {
-                "servers": ["http://consul:8500"]}}},
-            "vault": {"enabled": True, "host": "http://vault:8200",
-                      "timeout": 10, "token": "test-token", "prefix": "apisix"},
-            "extPlugin": {"enabled": True, "cmd": ["/usr/local/bin/runner"]},
-            "nginx": {"configurationSnippet": {"main": "env EXAMPLE;\nenv OTHER;\n"}},
-        },
-        "service": {"stream": {"enabled": True, "tcp": [9100], "udp": [9200]}},
-    }
 
 
 def config_node(manifests):
@@ -108,14 +57,20 @@ class ConfigMapWhitespaceTest(unittest.TestCase):
             root = Path(directory)
             # Keep dependencies local; kustomize must inflate this checkout's chart.
             shutil.copytree(chart, root / "charts/apisix")
-            for name, values in cases():
+            # Use the same values files as the unit suite, in Helm override order.
+            suite_file = chart / "tests/configmap-whitespace_test.yaml"
+            suite = yaml.safe_load(suite_file.read_text(encoding="utf-8"))
+            for case in suite["tests"]:
+                name = case["it"]
                 command = [helm, "template", "whitespace-test", str(chart)]
                 helm_chart = {"name": "apisix", "releaseName": "whitespace-test"}
-                if values:
-                    values_file = root / "overrides.yaml"
-                    values_file.write_text(yaml.safe_dump(values), encoding="utf-8")
-                    command.extend(["--values", str(values_file)])
-                    helm_chart["valuesFile"] = "overrides.yaml"
+                fixtures = case.get("values", [])
+                for fixture in fixtures:
+                    command.extend(["--values", str(chart / "tests" / fixture)])
+                if fixtures:
+                    paths = ["charts/apisix/tests/" + f for f in fixtures]
+                    helm_chart["valuesFile"] = paths[0]
+                    helm_chart["additionalValuesFiles"] = paths[1:]
                 (root / "kustomization.yaml").write_text(yaml.safe_dump({
                     "apiVersion": "kustomize.config.k8s.io/v1beta1",
                     "kind": "Kustomization",
@@ -128,29 +83,22 @@ class ConfigMapWhitespaceTest(unittest.TestCase):
                     result = subprocess.run(args, capture_output=True, text=True, encoding="utf-8")
                     if result.returncode:
                         raise AssertionError(f"{name}: {args}\n{result.stderr}")
-                    outputs.append(result.stdout)
+                    outputs.append(config_node(result.stdout))
                 cls.rendered.append((name, *outputs))
-
-    def test_no_trailing_whitespace(self):
-        for name, helm_output, _ in self.rendered:
-            with self.subTest(case=name):
-                config = config_node(helm_output).value
-                bad_lines = [(number, repr(line))
-                             for number, line in enumerate(config.splitlines(), 1)
-                             if line != line.rstrip(" \t")]
-                self.assertEqual(bad_lines, [], f"{name}: trailing whitespace: {bad_lines}")
+                if "configmap-whitespace/full-custom-config.yaml" in fixtures:
+                    cls.full_custom = outputs
 
     def test_kustomize_uses_literal_block(self):
-        for name, _, kustomize_output in self.rendered:
+        for name, _, kustomize_config in self.rendered:
             with self.subTest(case=name):
-                self.assertEqual(config_node(kustomize_output).style, "|",
+                self.assertEqual(kustomize_config.style, "|",
                                  f"{name}: config.yaml should remain a readable literal block")
 
     def test_kustomize_preserves_configuration(self):
-        for name, helm_output, kustomize_output in self.rendered:
+        for name, helm_config, kustomize_config in self.rendered:
             with self.subTest(case=name):
-                self.assertEqual(yaml.safe_load(config_node(helm_output).value),
-                                 yaml.safe_load(config_node(kustomize_output).value))
+                self.assertEqual(yaml.safe_load(helm_config.value),
+                                 yaml.safe_load(kustomize_config.value))
 
     def test_full_custom_multiline_string_matches_baseline(self):
         # Recorded from unmodified master aed8d20289f7 using each Helm major.
@@ -160,13 +108,9 @@ class ConfigMapWhitespaceTest(unittest.TestCase):
             4: "env EXAMPLE;\nenv OTHER;\n",
         }
         expected = baseline.get(self.helm_major, baseline[4])
-        helm_output, kustomize_output = next(
-            (helm, kustomize) for name, helm, kustomize in self.rendered
-            if name == "full-custom-config"
-        )
-        for tool, output in (("helm", helm_output), ("kustomize", kustomize_output)):
+        for tool, node in zip(("helm", "kustomize"), self.full_custom):
             with self.subTest(tool=tool):
-                config = yaml.safe_load(config_node(output).value)
+                config = yaml.safe_load(node.value)
                 self.assertEqual(config["nginx_config"]["main_configuration_snippet"], expected)
 
 
