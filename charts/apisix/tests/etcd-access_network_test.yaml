@@ -1,0 +1,266 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: etcd access network
+values:
+  - etcd-access/render-values.yaml
+release:
+  name: apisix
+  namespace: demo
+tests:
+  - it: default pods and pre-upgrade job have string client labels and a closed policy
+    asserts:
+      - isKind:
+          of: Deployment
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - equal:
+          path: spec.template.metadata.labels["apisix-etcd-client"]
+          value: 'true'
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - equal:
+          path: spec.ingress
+          value:
+            - ports:
+                - port: 2379
+                - port: 2380
+              from:
+                - podSelector:
+                    matchLabels:
+                      apisix-etcd-client: 'true'
+                - podSelector:
+                    matchLabels:
+                      app.kubernetes.io/instance: apisix
+                      app.kubernetes.io/name: etcd
+                      app.kubernetes.io/component: etcd
+        documentSelector:
+          path: $[?(@.kind == "NetworkPolicy" && @.metadata.name == "apisix-etcd")]
+      - equal:
+          path: spec.template.metadata.labels["apisix-etcd-client"]
+          value: 'true'
+        documentSelector:
+          path: $[?(@.kind == "Job" && @.metadata.name == "apisix-etcd-pre-upgrade")]
+  - it: metrics use a separate port without opening client or peer ports
+    set:
+      etcd.metrics.enabled: true
+      etcd.metrics.useSeparateEndpoint: true
+    asserts:
+      - isKind:
+          of: Deployment
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - equal:
+          path: spec.ingress
+          value:
+            - ports:
+                - port: 2379
+                - port: 2380
+              from:
+                - podSelector:
+                    matchLabels:
+                      apisix-etcd-client: 'true'
+                - podSelector:
+                    matchLabels:
+                      app.kubernetes.io/instance: apisix
+                      app.kubernetes.io/name: etcd
+                      app.kubernetes.io/component: etcd
+            - ports:
+                - port: 9090
+        documentSelector:
+          path: $[?(@.kind == "NetworkPolicy" && @.metadata.name == "apisix-etcd")]
+  - it: metrics on the client port render when external clients are allowed
+    set:
+      etcd.metrics.enabled: true
+      etcd.networkPolicy.allowExternal: true
+    asserts:
+      - isKind:
+          of: Deployment
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+  - it: metrics on the client port render when network policy is disabled
+    set:
+      etcd.metrics.enabled: true
+      etcd.networkPolicy.enabled: false
+    asserts:
+      - isKind:
+          of: Deployment
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - notExists:
+          path: $[?(@.kind == "NetworkPolicy" && @.metadata.name == "apisix-etcd")]
+  - it: 53 character release with allowExternal keeps every pod and job label key valid
+    set:
+      etcd.networkPolicy.allowExternal: true
+    release:
+      name: apisix-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      namespace: demo
+    asserts:
+      - isKind:
+          of: Deployment
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - matchRegex:
+          path: spec.template.metadata.labels[*]~
+          pattern: ^.{1,63}$
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet" || @.kind == "Job")]
+          matchMany: true
+  - it: 51 character release preserves an exactly 63 character client label and selector
+    release:
+      name: apisix-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      namespace: demo
+    asserts:
+      - isKind:
+          of: Deployment
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - equal:
+          path: spec.template.metadata.labels["apisix-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-etcd-client"]
+          value: 'true'
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - equal:
+          path: spec.ingress[0].from[0].podSelector.matchLabels
+          value:
+            apisix-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-etcd-client: 'true'
+        documentSelector:
+          path: $[?(@.kind == "NetworkPolicy" && @.metadata.name == "apisix-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-etcd")]
+  - it: allowExternal opens the client port and retains the pod label
+    set:
+      etcd.networkPolicy.allowExternal: true
+    asserts:
+      - isKind:
+          of: Deployment
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - notExists:
+          path: spec.ingress[0].from
+        documentSelector:
+          path: $[?(@.kind == "NetworkPolicy" && @.metadata.name == "apisix-etcd")]
+      - equal:
+          path: spec.template.metadata.labels["apisix-etcd-client"]
+          value: 'true'
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+  - it: nameOverride changes the client label and policy selector together
+    set:
+      etcd.nameOverride: kv
+    asserts:
+      - isKind:
+          of: Deployment
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - equal:
+          path: spec.template.metadata.labels["apisix-kv-client"]
+          value: 'true'
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - equal:
+          path: spec.ingress[0].from[0].podSelector.matchLabels
+          value:
+            apisix-kv-client: 'true'
+        documentSelector:
+          path: $[?(@.kind == "NetworkPolicy" && @.metadata.name == "apisix-kv")]
+  - it: fullnameOverride changes pod job and policy labels together
+    set:
+      etcd.fullnameOverride: kv
+    asserts:
+      - isKind:
+          of: Deployment
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - equal:
+          path: spec.template.metadata.labels["kv-client"]
+          value: 'true'
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - equal:
+          path: spec.ingress[0].from[0].podSelector.matchLabels
+          value:
+            kv-client: 'true'
+        documentSelector:
+          path: $[?(@.kind == "NetworkPolicy" && @.metadata.name == "kv")]
+      - equal:
+          path: spec.template.metadata.labels["kv-client"]
+          value: 'true'
+        documentSelector:
+          path: $[?(@.kind == "Job" && @.metadata.name == "kv-pre-upgrade")]
+  - it: release name containing etcd uses the dependency fullname for the client label
+    release:
+      name: my-etcd
+      namespace: demo
+    asserts:
+      - isKind:
+          of: Deployment
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - equal:
+          path: spec.template.metadata.labels["my-etcd-client"]
+          value: 'true'
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+  - it: external etcd leaves only APISIX selector pod labels
+    set:
+      etcd.enabled: false
+      externalEtcd.host:
+        - http://etcd.example:2379
+    asserts:
+      - isKind:
+          of: Deployment
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - equal:
+          path: spec.template.metadata.labels
+          value:
+            app.kubernetes.io/name: apisix
+            app.kubernetes.io/instance: apisix
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+  - it: boolean duplicate client podLabel renders once as a string and keeps other labels
+    set:
+      podLabels.apisix-etcd-client: true
+      podLabels.team: gateway
+    asserts:
+      - isKind:
+          of: Deployment
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - equal:
+          path: spec.template.metadata.labels
+          value:
+            app.kubernetes.io/name: apisix
+            app.kubernetes.io/instance: apisix
+            apisix-etcd-client: 'true'
+            team: gateway
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - isType:
+          path: spec.template.metadata.labels["apisix-etcd-client"]
+          type: string
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+  - it: false client podLabel cannot replace the chart client label
+    set:
+      podLabels.apisix-etcd-client: 'false'
+    asserts:
+      - isKind:
+          of: Deployment
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - equal:
+          path: spec.template.metadata.labels["apisix-etcd-client"]
+          value: 'true'
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+  - it: DaemonSet pods carry the same string client label
+    set:
+      useDaemonSet: true
+    asserts:
+      - isKind:
+          of: DaemonSet
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - equal:
+          path: spec.template.metadata.labels["apisix-etcd-client"]
+          value: 'true'
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]

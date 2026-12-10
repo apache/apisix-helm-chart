@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: Apache-2.0
+# This suite needs old chart defaults, not overlays on the current defaults.
+# python3 test/prepare-old-values-chart.py /tmp/apisix-old-values
+# helm unittest /tmp/apisix-old-values --file tests/etcd-access_old-values.yaml
+# Keep it outside *_test.yaml so the regular suites use the unmodified chart.
+suite: etcd access old-values
+values:
+  - etcd-access/render-values.yaml
+release:
+  name: apisix
+  namespace: demo
+tests:
+  - it: missing custom team fixture fails before production validation
+    set:
+      testExpectedEtcdPodLabels:
+        team: gateway
+    asserts:
+      - failedTemplate:
+          errorPattern: 'Legacy fixture input mismatch: expected \{"team":"gateway"\}'
+        template: zz-unittest-old-values-inputs.yaml
+  - it: missing rendered client fixture fails before production validation
+    set:
+      testExpectedEtcdPodLabels:
+        apisix-etcd-client: "true"
+    asserts:
+      - failedTemplate:
+          errorPattern: 'Legacy fixture input mismatch: expected \{"apisix-etcd-client":"true"\}'
+        template: zz-unittest-old-values-inputs.yaml
+  - it: old reused values with custom team label still fail
+    values:
+      - etcd-access/old-custom-labels.yaml
+    set:
+      testExpectedEtcdPodLabels:
+        team: gateway
+    asserts:
+      - failedTemplate:
+          errorPattern: None of the podLabels of the etcd chart's jobs
+        template: validate.yaml
+  - it: old reused values with manually rendered client label still fail
+    values:
+      - etcd-access/old-rendered-client-label.yaml
+    set:
+      testExpectedEtcdPodLabels:
+        apisix-etcd-client: "true"
+    asserts:
+      - failedTemplate:
+          errorPattern: None of the podLabels of the etcd chart's jobs
+        template: validate.yaml
+  - it: adding the literal client label makes the custom team fixture render
+    values:
+      - etcd-access/old-custom-labels.yaml
+    set:
+      testExpectedEtcdPodLabels:
+        team: gateway
+        '{{ include "apisix.etcd.clientLabel" . }}': "true"
+      etcd.preUpgradeJob.podLabels:
+        '{{ include "apisix.etcd.clientLabel" . }}': "true"
+    asserts:
+      - equal:
+          path: spec.template.metadata.labels.team
+          value: gateway
+        documentSelector:
+          path: $[?(@.kind == "Job" && @.metadata.name == "apisix-etcd-pre-upgrade")]
+      - equal:
+          path: spec.template.metadata.labels["apisix-etcd-client"]
+          value: "true"
+        documentSelector:
+          path: $[?(@.kind == "Job" && @.metadata.name == "apisix-etcd-pre-upgrade")]
+  - it: adding the literal client label makes the rendered client fixture render
+    # Distinguish the fixture's static key from the key produced by the template.
+    release:
+      name: renamed
+      namespace: demo
+    values:
+      - etcd-access/old-rendered-client-label.yaml
+    set:
+      testExpectedEtcdPodLabels:
+        apisix-etcd-client: "true"
+        '{{ include "apisix.etcd.clientLabel" . }}': "true"
+      etcd.preUpgradeJob.podLabels:
+        '{{ include "apisix.etcd.clientLabel" . }}': "true"
+    asserts:
+      - equal:
+          path: spec.template.metadata.labels["apisix-etcd-client"]
+          value: "true"
+        documentSelector:
+          path: $[?(@.kind == "Job" && @.metadata.name == "renamed-etcd-pre-upgrade")]
+      - equal:
+          path: spec.template.metadata.labels["renamed-etcd-client"]
+          value: "true"
+        documentSelector:
+          path: $[?(@.kind == "Job" && @.metadata.name == "renamed-etcd-pre-upgrade")]

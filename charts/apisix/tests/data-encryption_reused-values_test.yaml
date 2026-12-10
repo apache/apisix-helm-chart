@@ -1,0 +1,141 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: data encryption with reused chart 3.0.0 values
+# Render the complete chart; scope assertions without excluding other templates.
+release:
+  name: apisix
+  namespace: demo
+  upgrade: true
+set:
+  # Use the public tpl-enabled extraEnvVars value to prove that coalescing
+  # removed the new defaults. This also detects accidentally ineffective fixtures.
+  extraEnvVars:
+    - name: HELM_UNITTEST_REUSED_ENCRYPTION_VALUES
+      value: '{{ dict "present" (hasKey .Values.apisix "dataEncryption") "value" .Values.apisix.dataEncryption | toJson }}'
+tests:
+  - it: keeps built-in encryption and the warning when the new values map is absent
+    values:
+      - data-encryption/reused-defaults.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "apisix")].env[?(@.name == "HELM_UNITTEST_REUSED_ENCRYPTION_VALUES")].value
+          parse: json
+          value:
+            present: false
+            value: null
+        template: deployment.yaml
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: apisix.data_encryption.enable_encrypt_fields
+          value: true
+        template: configmap.yaml
+      - notExists:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: apisix.data_encryption.keyring
+        template: configmap.yaml
+      - notMatchRegex:
+          path: spec.template.spec.containers[?(@.name == "apisix")].env[*].name
+          pattern: ^APISIX_DATA_ENCRYPTION_KEY_
+        template: deployment.yaml
+      - matchRegexRaw:
+          pattern: 'WARNING: APISIX encrypts SSL private keys and sensitive plugin fields'
+        template: NOTES.txt
+
+  - it: preserves an explicit false with old defaults and still warns for SSL keys
+    values:
+      - data-encryption/reused-disabled.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "apisix")].env[?(@.name == "HELM_UNITTEST_REUSED_ENCRYPTION_VALUES")].value
+          parse: json
+          value:
+            present: true
+            value:
+              enableEncryptFields: false
+        template: deployment.yaml
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: apisix.data_encryption.enable_encrypt_fields
+          value: false
+        template: configmap.yaml
+      - matchRegexRaw:
+          pattern: 'WARNING: APISIX encrypts SSL private keys and sensitive plugin fields'
+        template: NOTES.txt
+
+  - it: defaults a Secret-only old values map to key1 without a warning
+    values:
+      - data-encryption/reused-secret.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "apisix")].env[?(@.name == "HELM_UNITTEST_REUSED_ENCRYPTION_VALUES")].value
+          parse: json
+          value:
+            present: true
+            value:
+              secretName: apisix-keyring
+        template: deployment.yaml
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "apisix")].env[?(@.name == "APISIX_DATA_ENCRYPTION_KEY_1")].valueFrom.secretKeyRef
+          value:
+            name: apisix-keyring
+            key: key1
+        template: deployment.yaml
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: apisix.data_encryption.keyring
+          value:
+            - '${{APISIX_DATA_ENCRYPTION_KEY_1}}'
+        template: configmap.yaml
+      - notMatchRegexRaw:
+          pattern: 'WARNING: APISIX encrypts SSL private keys and sensitive plugin fields'
+        template: NOTES.txt
+      - matchRegexRaw:
+          pattern: '\S'
+        template: NOTES.txt
+
+  - it: preserves inline key order with old defaults
+    values:
+      - data-encryption/reused-inline.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "apisix")].env[?(@.name == "HELM_UNITTEST_REUSED_ENCRYPTION_VALUES")].value
+          parse: json
+          value:
+            present: true
+            value:
+              keyring:
+                - AbCdEfGhIjKlMnOp
+                - qeddd145sfvddff3
+        template: deployment.yaml
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: apisix.data_encryption.keyring
+          value:
+            - AbCdEfGhIjKlMnOp
+            - qeddd145sfvddff3
+        template: configmap.yaml
+
+  - it: still injects the Secret key for fullCustomConfig with old defaults
+    values:
+      - data-encryption/reused-secret.yaml
+    set:
+      apisix.fullCustomConfig.enabled: true
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "apisix")].env[?(@.name == "HELM_UNITTEST_REUSED_ENCRYPTION_VALUES")].value
+          parse: json
+          value:
+            present: true
+            value:
+              secretName: apisix-keyring
+        template: deployment.yaml
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "apisix")].env[?(@.name == "APISIX_DATA_ENCRYPTION_KEY_1")].valueFrom.secretKeyRef
+          value:
+            name: apisix-keyring
+            key: key1
+        template: deployment.yaml
