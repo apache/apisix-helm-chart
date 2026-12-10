@@ -1,0 +1,115 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: etcd access auth
+values:
+  - etcd-access/render-values.yaml
+release:
+  name: apisix
+  namespace: demo
+tests:
+  - it: default config has no etcd user or password environment variable
+    asserts:
+      - isKind:
+          of: Deployment
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - notExists:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: deployment.etcd.user
+        documentSelector:
+          path: $[?(@.kind == "ConfigMap" && @.data["config.yaml"] != null)]
+      - notExists:
+          path: spec.template.spec.containers[?(@.name == "apisix")].env[?(@.name == "APISIX_ETCD_PASSWORD")]
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+  - it: RBAC uses generated root password for both APISIX and etcd
+    set:
+      etcd.auth.rbac.create: true
+    asserts:
+      - isKind:
+          of: Deployment
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "apisix")].env[?(@.name == "APISIX_ETCD_PASSWORD")].valueFrom.secretKeyRef
+          value:
+            name: apisix-etcd
+            key: etcd-root-password
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - equal:
+          path: spec.template.spec.volumes[?(@.name == "etcd-secrets")].projected.sources[0].secret.name
+          value: apisix-etcd
+        documentSelector:
+          path: $[?(@.kind == "StatefulSet")]
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "etcd")].env[?(@.name == "ETCD_ROOT_PASSWORD_FILE")].value
+          value: /opt/bitnami/etcd/secrets/etcd-root-password
+        documentSelector:
+          path: $[?(@.kind == "StatefulSet")]
+      - isKind:
+          of: Secret
+        documentSelector:
+          path: $[?(@.kind == "Secret" && @.metadata.name == "apisix-etcd")]
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: deployment.etcd.user
+          value: root
+        documentSelector:
+          path: $[?(@.kind == "ConfigMap" && @.data["config.yaml"] != null)]
+  - it: RBAC uses existing password Secret for both APISIX and etcd
+    set:
+      etcd.auth.rbac.create: true
+      etcd.auth.rbac.existingSecret: etcd-auth
+    asserts:
+      - isKind:
+          of: Deployment
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "apisix")].env[?(@.name == "APISIX_ETCD_PASSWORD")].valueFrom.secretKeyRef
+          value:
+            name: etcd-auth
+            key: etcd-root-password
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - equal:
+          path: spec.template.spec.volumes[?(@.name == "etcd-secrets")].projected.sources[0].secret.name
+          value: etcd-auth
+        documentSelector:
+          path: $[?(@.kind == "StatefulSet")]
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "etcd")].env[?(@.name == "ETCD_ROOT_PASSWORD_FILE")].value
+          value: /opt/bitnami/etcd/secrets/etcd-root-password
+        documentSelector:
+          path: $[?(@.kind == "StatefulSet")]
+      - notExists:
+          path: $[?(@.kind == "Secret" && @.metadata.name == "apisix-etcd")]
+  - it: RBAC uses existing password Secret and custom key for both APISIX and etcd
+    set:
+      etcd.auth.rbac.create: true
+      etcd.auth.rbac.existingSecret: etcd-auth
+      etcd.auth.rbac.existingSecretPasswordKey: password
+    asserts:
+      - isKind:
+          of: Deployment
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "apisix")].env[?(@.name == "APISIX_ETCD_PASSWORD")].valueFrom.secretKeyRef
+          value:
+            name: etcd-auth
+            key: password
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - equal:
+          path: spec.template.spec.volumes[?(@.name == "etcd-secrets")].projected.sources[0].secret.name
+          value: etcd-auth
+        documentSelector:
+          path: $[?(@.kind == "StatefulSet")]
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "etcd")].env[?(@.name == "ETCD_ROOT_PASSWORD_FILE")].value
+          value: /opt/bitnami/etcd/secrets/password
+        documentSelector:
+          path: $[?(@.kind == "StatefulSet")]

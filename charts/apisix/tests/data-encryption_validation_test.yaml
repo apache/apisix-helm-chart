@@ -1,0 +1,107 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: invalid data encryption values
+templates:
+  - configmap.yaml
+release:
+  name: apisix
+  namespace: demo
+tests:
+  - it: rejects the first built-in key as the encryption key
+    set:
+      apisix.dataEncryption.keyring:
+        - qeddd145sfvddff3
+        - AbCdEfGhIjKlMnOp
+    asserts:
+      - failedTemplate:
+          errorPattern: the first key, which APISIX encrypts with, is one of the built-in keys
+        template: configmap.yaml
+
+  - it: rejects the second built-in key as the encryption key
+    set:
+      apisix.dataEncryption.keyring:
+        - edd1c9f0985e76a2
+    asserts:
+      - failedTemplate:
+          errorPattern: the first key, which APISIX encrypts with, is one of the built-in keys
+        template: configmap.yaml
+
+  - it: rejects an unquoted number without printing the key
+    set:
+      apisix.dataEncryption.keyring:
+        - AbCdEfGhIjKlMnOp
+        - 1234567890123456
+    asserts:
+      - failedTemplate:
+          errorMessage: "apisix.dataEncryption.keyring: entry 2 is not a string. Quote it, so that YAML keeps the key exactly as written"
+        template: configmap.yaml
+      - failedTemplate:
+          errorPattern: "1234567890123456"
+        template: configmap.yaml
+        not: true
+
+  - it: rejects a keyring given as one string without printing the key
+    set:
+      apisix.dataEncryption.keyring: AbCdEfGhIjKlMnOp
+    asserts:
+      - failedTemplate:
+          errorMessage: apisix.dataEncryption.keyring must be a list of keys
+        template: configmap.yaml
+      - failedTemplate:
+          errorPattern: AbCdEfGhIjKlMnOp
+        template: configmap.yaml
+        not: true
+
+  - it: rejects a 15-byte key without printing it
+    set:
+      apisix.dataEncryption.keyring:
+        - AbCdEfGhIjKlMnOp
+        - AbCdEfGhIjKlMnO
+    asserts:
+      - failedTemplate:
+          errorMessage: "apisix.dataEncryption.keyring: entry 2 is 15 bytes long; APISIX accepts keys of 16 or 32 bytes"
+        template: configmap.yaml
+      - failedTemplate:
+          errorPattern: AbCdEfGhIjKlMnO
+        template: configmap.yaml
+        not: true
+
+  - it: rejects an inline keyring with fullCustomConfig
+    set:
+      apisix.fullCustomConfig.enabled: true
+      apisix.dataEncryption.keyring:
+        - AbCdEfGhIjKlMnOp
+    asserts:
+      - failedTemplate:
+          errorPattern: apisix.dataEncryption.keyring is not used with apisix.fullCustomConfig
+        template: configmap.yaml
+
+  - it: rejects a keyring and secretName together
+    set:
+      apisix.dataEncryption.keyring:
+        - AbCdEfGhIjKlMnOp
+      apisix.dataEncryption.secretName: apisix-keyring
+    asserts:
+      - failedTemplate:
+          errorMessage: "apisix.dataEncryption: set either keyring or secretName, not both"
+        template: configmap.yaml
+
+  - it: rejects a Secret with an explicitly empty secretKeys list
+    set:
+      apisix.dataEncryption.secretName: apisix-keyring
+      apisix.dataEncryption.secretKeys: []
+    asserts:
+      - failedTemplate:
+          errorMessage: apisix.dataEncryption.secretKeys must list the keys of the Secret that hold the keyring
+        template: configmap.yaml
+
+  - it: still rejects an explicitly empty secretKeys list with old defaults
+    values:
+      - data-encryption/reused-secret.yaml
+    release:
+      upgrade: true
+    set:
+      apisix.dataEncryption.secretKeys: []
+    asserts:
+      - failedTemplate:
+          errorMessage: apisix.dataEncryption.secretKeys must list the keys of the Secret that hold the keyring
+        template: configmap.yaml

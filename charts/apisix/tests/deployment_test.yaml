@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: APISIX deployment
+templates:
+  - "*.yaml"
+tests:
+  - it: renders a Deployment by default
+    template: deployment.yaml
+    asserts:
+      - isKind:
+          of: Deployment
+  - it: renders one replica by default
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 1
+  - it: renders a DaemonSet when enabled
+    template: deployment.yaml
+    set:
+      useDaemonSet: true
+    asserts:
+      - isKind:
+          of: DaemonSet

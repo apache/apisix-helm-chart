@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: APISIX upstream health checks
+tests:
+  - it: leaves health checks to APISIX and mounts no plugins with the complete chart defaults
+    asserts:
+      - notExists: &omitted
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: apisix.disable_upstream_healthcheck
+        template: configmap.yaml
+      - notMatchRegex:
+          path: spec.template.spec.volumes[*].name
+          pattern: ^plugin-
+        template: deployment.yaml
+
+  - it: leaves health checks to APISIX when using external etcd
+    set:
+      etcd.enabled: false
+    asserts:
+      - notExists: *omitted
+        template: configmap.yaml
+
+  - it: omits an explicitly null health check setting
+    set:
+      etcd.enabled: false
+      apisix.disableUpstreamHealthcheck: null
+    asserts:
+      - notExists: *omitted
+        template: configmap.yaml
+
+  - it: disables upstream health checks when requested
+    set:
+      etcd.enabled: false
+      apisix.disableUpstreamHealthcheck: true
+    asserts:
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: apisix.disable_upstream_healthcheck
+          value: true
+        template: configmap.yaml
+
+  - it: renders an explicit false as a boolean
+    set:
+      etcd.enabled: false
+      apisix.disableUpstreamHealthcheck: false
+    asserts:
+      - equal: &enabledHealthChecks
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: apisix.disable_upstream_healthcheck
+          value: false
+        template: configmap.yaml
+
+  - it: preserves the upstream health check setting in a full custom configuration
+    set:
+      etcd.enabled: false
+      apisix.disableUpstreamHealthcheck: true
+      apisix.fullCustomConfig.enabled: true
+      apisix.fullCustomConfig.config.apisix.disable_upstream_healthcheck: false
+    asserts:
+      - equal: *enabledHealthChecks
+        template: configmap.yaml
+
+  - it: rejects a boolean supplied as a string
+    set:
+      etcd.enabled: false
+      apisix.disableUpstreamHealthcheck: "true"
+    asserts: &invalidHealthCheck
+      - failedTemplate:
+          errorMessage: apisix.disableUpstreamHealthcheck must be a boolean
+
+  - it: rejects an empty string
+    set:
+      etcd.enabled: false
+      apisix.disableUpstreamHealthcheck: ""
+    asserts: *invalidHealthCheck
+
+  - it: rejects a whitespace-only string
+    set:
+      etcd.enabled: false
+      apisix.disableUpstreamHealthcheck: "   "
+    asserts: *invalidHealthCheck
+
+  - it: rejects a number
+    set:
+      etcd.enabled: false
+      apisix.disableUpstreamHealthcheck: 123
+    asserts: *invalidHealthCheck

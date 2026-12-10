@@ -1,0 +1,188 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: APISIX custom plugin configuration and mounts
+set:
+  etcd.enabled: false
+  apisix.plugins:
+    - proxy-rewrite
+  apisix.customPlugins.enabled: true
+  apisix.customPlugins.luaPath: "/opt/custom/?.lua"
+  extraVolumes:
+    - &extraVolume
+      name: extra-code
+      configMap:
+        name: extra-code
+  extraVolumeMounts:
+    - &extraMount
+      name: extra-code
+      mountPath: /opt/extra
+      readOnly: true
+tests:
+  - it: loads plugins supplied by an image alongside ConfigMap and extra mounts
+    set:
+      apisix.customPlugins.plugins:
+        - &imagePlugin
+          name: image-plugin
+          attrs:
+            enabled: true
+        - &mountedPlugin
+          name: mounted-plugin
+          configMap:
+            name: code
+            mounts: &pluginFiles
+              - key: plugin.lua
+                path: /opt/custom/apisix/plugins/mounted-plugin.lua
+    asserts: &mixedPluginAssertions
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: apisix.extra_lua_path
+          value: "/opt/custom/?.lua;"
+        template: configmap.yaml
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: plugins
+          value: [proxy-rewrite, image-plugin, mounted-plugin]
+        template: configmap.yaml
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: plugin_attr["image-plugin"]
+          value:
+            enabled: true
+        template: configmap.yaml
+      - equal:
+          path: &pluginVolumes spec.template.spec.volumes[?(@.name =~ /^plugin-/)]
+          value: &codeVolume
+            name: plugin-code
+            configMap:
+              name: code
+        template: deployment.yaml
+      - contains:
+          path: &volumes spec.template.spec.volumes
+          content: *codeVolume
+          count: 1
+        template: deployment.yaml
+      - equal:
+          path: &pluginMounts spec.template.spec.containers[?(@.name == "apisix")].volumeMounts[?(@.name =~ /^plugin-/)]
+          value: &codeMount
+            name: plugin-code
+            mountPath: /opt/custom/apisix/plugins/mounted-plugin.lua
+            subPath: plugin.lua
+        template: deployment.yaml
+      - contains:
+          path: &mounts spec.template.spec.containers[?(@.name == "apisix")].volumeMounts
+          content: *codeMount
+          count: 1
+        template: deployment.yaml
+      - contains:
+          path: *volumes
+          content: *extraVolume
+        template: deployment.yaml
+      - contains:
+          path: *mounts
+          content: *extraMount
+        template: deployment.yaml
+
+  - it: accepts a null ConfigMap for an image plugin
+    set:
+      apisix.customPlugins.plugins:
+        - <<: *imagePlugin
+          configMap: null
+        - *mountedPlugin
+    asserts: *mixedPluginAssertions
+
+  - it: accepts an empty ConfigMap object for an image plugin
+    set:
+      apisix.customPlugins.plugins:
+        - <<: *imagePlugin
+          configMap: {}
+        - *mountedPlugin
+    asserts: *mixedPluginAssertions
+
+  - it: accepts an empty ConfigMap name for an image plugin
+    set:
+      apisix.customPlugins.plugins:
+        - <<: *imagePlugin
+          configMap:
+            name: ""
+        - *mountedPlugin
+    asserts: *mixedPluginAssertions
+
+  - it: accepts a null ConfigMap name for an image plugin
+    set:
+      apisix.customPlugins.plugins:
+        - <<: *imagePlugin
+          configMap:
+            name: null
+        - *mountedPlugin
+    asserts: *mixedPluginAssertions
+
+  - it: ignores mounts supplied with a whitespace-only ConfigMap name
+    set:
+      apisix.customPlugins.plugins:
+        - <<: *imagePlugin
+          configMap:
+            name: "   "
+            mounts: *pluginFiles
+        - *mountedPlugin
+    asserts: *mixedPluginAssertions
+
+  - it: trims the ConfigMap name in the plugin volume and mount
+    set:
+      apisix.customPlugins.plugins:
+        - name: mounted-plugin
+          configMap:
+            name: " code "
+            mounts: *pluginFiles
+    asserts:
+      - equal:
+          path: *pluginVolumes
+          value: *codeVolume
+        template: deployment.yaml
+      - contains:
+          path: *volumes
+          content: *codeVolume
+          count: 1
+        template: deployment.yaml
+      - equal:
+          path: *pluginMounts
+          value: *codeMount
+        template: deployment.yaml
+      - contains:
+          path: *mounts
+          content: *codeMount
+          count: 1
+        template: deployment.yaml
+
+  - it: preserves a digits-only ConfigMap name as a string
+    set:
+      apisix.customPlugins.plugins:
+        - name: mounted-plugin
+          configMap:
+            name: "123"
+            mounts: *pluginFiles
+    asserts:
+      - equal:
+          path: *pluginVolumes
+          value: &numericVolume
+            name: plugin-123
+            configMap:
+              name: "123"
+        template: deployment.yaml
+      - contains:
+          path: *volumes
+          content: *numericVolume
+          count: 1
+        template: deployment.yaml
+      - equal:
+          path: *pluginMounts
+          value: &numericMount
+            <<: *codeMount
+            name: plugin-123
+        template: deployment.yaml
+      - contains:
+          path: *mounts
+          content: *numericMount
+          count: 1
+        template: deployment.yaml
