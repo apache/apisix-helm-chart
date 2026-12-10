@@ -119,11 +119,27 @@ jobs:
           "$HELM" repo add apisix https://apache.github.io/apisix-helm-chart
           "$HELM" dependency build charts/apisix
 
+      - name: Check out the legacy ingress controller chart
+        uses: actions/checkout@v4
+        with:
+          repository: apache/apisix-helm-chart
+          ref: 7113ab4a7975760a2183c4d47e7880cfe0887b9b
+          path: legacy-ingress
+          sparse-checkout: charts/apisix-ingress-controller
+
       - name: Create Kubernetes cluster
         uses: ./.github/actions/setup-kind
         with:
           version: v0.33.0
           image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+
+      - name: Test host networking with reused ingress controller values
+        env:
+          OLD_INGRESS_CHART: legacy-ingress/charts/apisix-ingress-controller
+        run: |
+          python3 -m venv "$RUNNER_TEMP/hostnetwork-python"
+          "$RUNNER_TEMP/hostnetwork-python/bin/python" -m pip install PyYAML==6.0.4
+          "$RUNNER_TEMP/hostnetwork-python/bin/python" test/e2e/ingress-controller-hostnetwork.py
 
       - name: End-to-end tests
         run: test/e2e/admin-credentials.sh

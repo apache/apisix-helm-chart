@@ -1,7 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
 suite: Ingress controller host networking
-templates:
-  - "*.yaml"
 tests:
   - it: omits host networking and the DNS policy by default
     asserts: &ordinaryPod

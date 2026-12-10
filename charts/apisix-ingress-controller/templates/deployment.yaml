@@ -14,7 +14,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-{{- if not (kindIs "bool" .Values.deployment.hostNetwork) }}
+{{- if and (hasKey .Values.deployment "hostNetwork") (not (kindIs "bool" .Values.deployment.hostNetwork)) }}
 {{- fail "deployment.hostNetwork must be a boolean" }}
 {{- end }}
 apiVersion: apps/v1

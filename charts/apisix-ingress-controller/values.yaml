@@ -52,9 +52,10 @@ deployment:
   podLabels: {}
   # -- Set the [priorityClassName](https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/#pod-priority) for the ingress controller pods
   priorityClassName: ""
-  # -- Enable hostNetwork for ingress controller pods. When enabled, dnsPolicy is automatically set to ClusterFirstWithHostNet.
-  # Note: manager (8080/8081/9443) and adc-server (3001) ports will bind directly to the host node.
-  hostNetwork: false
+  # Host networking defaults to false. Leave the key absent so Helm preserves explicit nulls for validation.
+  # When true, dnsPolicy is ClusterFirstWithHostNet and the manager (8080/8081/9443)
+  # and adc-server (3001) ports bind directly to the node.
+  # hostNetwork: false
   replicas: 1
   nodeSelector: {}
   tolerations: []

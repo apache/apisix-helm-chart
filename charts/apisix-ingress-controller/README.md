@@ -73,6 +73,13 @@ See [Customizing the Chart Before Installing](https://helm.sh/docs/intro/using_h
 helm show values apisix/apisix-ingress-controller
 ```
 
+### Host networking
+
+Host networking defaults to `false`, including when upgrading a release that predates
+`deployment.hostNetwork` with `--reuse-values`. Set `deployment.hostNetwork` to the boolean
+`true` to use the node network and the `ClusterFirstWithHostNet` DNS policy. The manager
+ports (8080, 8081 and 9443) and the adc-server port (3001) then bind directly to the node.
+
 ### Pod priority
 
 `priorityClassName` field referenced a name of a created `PriorityClass` object. Check [here](https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption) for more details.
@@ -149,7 +156,6 @@ The same for container level, you need to set:
 | deployment.adcContainer | object | `{"config":{"logLevel":"info"},"image":{"repository":"ghcr.io/api7/adc","tag":"0.27.1"}}` | Set adc sidecar container configuration |
 | deployment.affinity | object | `{}` |  |
 | deployment.annotations | object | `{}` | Add annotations to Apache APISIX ingress controller resource |
-| deployment.hostNetwork | bool | `false` | Enable hostNetwork for ingress controller pods. When enabled, dnsPolicy is automatically set to ClusterFirstWithHostNet. Note: manager (8080/8081/9443) and adc-server (3001) ports will bind directly to the host node. |
 | deployment.image.pullPolicy | string | `"IfNotPresent"` |  |
 | deployment.image.repository | string | `"apache/apisix-ingress-controller"` |  |
 | deployment.image.tag | string | `"2.2.0"` |  |
