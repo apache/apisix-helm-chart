@@ -7,6 +7,16 @@ extraContainers:
       - name: metrics
         containerPort: '1{{ .Values.sidecarPort }}'
         hostPort: '{{ add 10000 .Values.sidecarPort }}'
+    readinessProbe:
+      httpGet:
+        path: /ready
+        port: '1{{ .Values.sidecarPort }}'
+    livenessProbe:
+      tcpSocket:
+        port: '1{{ .Values.sidecarPort }}'
+    startupProbe:
+      grpc:
+        port: '1{{ .Values.sidecarPort }}'
     env:
       - name: METRICS_PORT
         value: '1{{ .Values.sidecarPort }}'

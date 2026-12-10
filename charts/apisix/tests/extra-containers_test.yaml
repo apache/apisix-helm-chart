@@ -120,6 +120,53 @@ tests:
           path: spec.template.spec.containers[1].args
           value: ["18080"]
 
+  - it: renders the same numeric port expression as an integer in all three probes
+    template: deployment.yaml
+    values: [extra-containers/ports.yaml]
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[1].readinessProbe.httpGet.port
+          value: 18080
+      - equal:
+          path: spec.template.spec.containers[1].livenessProbe.tcpSocket.port
+          value: 18080
+      - equal:
+          path: spec.template.spec.containers[1].startupProbe.grpc.port
+          value: 18080
+
+  - it: preserves named HTTP and TCP probe ports rendered by templates
+    template: deployment.yaml
+    set:
+      sidecarPortName: metrics
+      extraContainers:
+        - name: metrics
+          image: example.com/metrics:1
+          ports: [{name: metrics, containerPort: 18080}]
+          readinessProbe:
+            httpGet: {path: /ready, port: '{{ .Values.sidecarPortName }}'}
+          livenessProbe:
+            tcpSocket: {port: '{{ .Values.sidecarPortName }}'}
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[1].readinessProbe.httpGet.port
+          value: metrics
+      - equal:
+          path: spec.template.spec.containers[1].livenessProbe.tcpSocket.port
+          value: metrics
+
+  - it: rejects a templated gRPC probe port that expands to a name
+    template: deployment.yaml
+    set:
+      extraContainers:
+        - name: metrics
+          image: example.com/metrics:1
+          readinessProbe:
+            grpc:
+              port: '{{ print "metrics" }}'
+    asserts:
+      - failedTemplate:
+          errorMessage: 'extraContainers/readinessProbe/grpc/port must render to a decimal port number, got "metrics"'
+
   - it: rejects a templated port that expands to text
     template: deployment.yaml
     values: [extra-containers/ports.yaml]

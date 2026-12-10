@@ -522,13 +522,16 @@ GatewayProxy that does not exist.
 {{- $value := .value -}}
 {{- if and (typeIs "string" $value) (contains "{{" $value) -}}
   {{- $result := tpl $value .root -}}
-  {{- /* Kubernetes ContainerPort numbers are integers, even when tpl returns digits as text. */ -}}
-  {{- if has .path (list "/ports/containerPort" "/ports/hostPort") -}}
+  {{- /* HTTP and TCP probes also accept a port name; gRPC and container ports require an integer. */ -}}
+  {{- $integerPort := or (has .path (list "/ports/containerPort" "/ports/hostPort")) (regexMatch "^/(readinessProbe|livenessProbe|startupProbe)/grpc/port$" .path) -}}
+  {{- $intOrStringPort := regexMatch "^/(readinessProbe|livenessProbe|startupProbe)/(httpGet|tcpSocket)/port$" .path -}}
+  {{- if or $integerPort $intOrStringPort -}}
     {{- $decimal := trim $result -}}
-    {{- if not (regexMatch "^[0-9]+$" $decimal) -}}
+    {{- if regexMatch "^[0-9]+$" $decimal -}}
+      {{- $result = atoi $decimal -}}
+    {{- else if $integerPort -}}
       {{- fail (printf "extraContainers%s must render to a decimal port number, got %q" .path $result) -}}
     {{- end -}}
-    {{- $result = atoi $decimal -}}
   {{- end -}}
   {{- $_ := set . "value" $result -}}
 {{- else if or (kindIs "map" $value) (kindIs "slice" $value) -}}
