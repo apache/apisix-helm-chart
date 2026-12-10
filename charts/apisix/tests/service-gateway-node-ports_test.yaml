@@ -119,6 +119,52 @@ tests:
       service.type: LoadBalancer
     asserts: *fixedNodePorts
 
+  - it: preserves YAML integer notation used by older NodePort releases
+    set:
+      service.type: NodePort
+      service.http.nodePort: " 075123 "
+      service.tls.nodePort: "+30443"
+      apisix.proxyProtocol.listenHttpNodePort: "0x7581"
+      apisix.proxyProtocol.listenHttpsNodePort: "0b111011011101100"
+    asserts:
+      - equal: {path: 'spec.ports[?(@.name == "apisix-gateway")].nodePort', value: 31315}
+      - equal: {path: 'spec.ports[?(@.name == "apisix-gateway-tls")].nodePort', value: 30443}
+      - equal: {path: 'spec.ports[?(@.name == "apisix-gateway-pp")].nodePort', value: 30081}
+      - equal: {path: 'spec.ports[?(@.name == "apisix-gateway-pp-tls")].nodePort', value: 30444}
+
+  - it: renders other whole-number YAML scalars as integer NodePorts
+    set:
+      service.type: NodePort
+      service.http.nodePort: "3.008e4"
+      service.tls.nodePort: "30_443"
+      apisix.proxyProtocol.listenHttpNodePort: "30081.0"
+      apisix.proxyProtocol.listenHttpsNodePort: "0o73354"
+    asserts: *fixedNodePorts
+
+  - it: keeps leading-zero LoadBalancer ports decimal even when all digits are octal
+    set: {service.type: LoadBalancer, service.http.nodePort: "030123"}
+    asserts:
+      - equal: {path: 'spec.ports[?(@.name == "apisix-gateway")].nodePort', value: 30123}
+
+  - it: omits values skipped by the old NodePort template and YAML nulls
+    set:
+      service.type: NodePort
+      service.http.nodePort: false
+      service.tls.nodePort: []
+      apisix.proxyProtocol.listenHttpNodePort: {}
+      apisix.proxyProtocol.listenHttpsNodePort: "~"
+    asserts: *allocatedOrOmittedPorts
+
+  - it: rejects the text false as a NodePort
+    set: {service.type: NodePort, service.http.nodePort: "false"}
+    asserts:
+      - failedTemplate: {errorMessage: service.http.nodePort must be an integer}
+
+  - it: rejects fractional NodePort strings
+    set: {service.type: NodePort, service.http.nodePort: "30080.5"}
+    asserts:
+      - failedTemplate: {errorMessage: service.http.nodePort must be an integer}
+
   - it: omits node ports for NodePort with blank strings and zeros
     set: &blankPorts
       service.type: NodePort

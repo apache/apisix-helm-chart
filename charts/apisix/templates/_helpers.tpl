@@ -549,13 +549,23 @@ that configmap.yaml renders for each role.
 
 {{/* Render a configured nodePort as an integer; nil, blanks and zero are unset. */}}
 {{- define "apisix.service.nodePort" -}}
-{{- if not (kindIs "invalid" .value) -}}
+{{- if not (empty .value) -}}
 {{- $port := .value | toString | trim -}}
 {{- if $port -}}
+{{- if and (eq .serviceType "NodePort") (kindIs "string" .value) -}}
+{{- /* Older NodePort releases emitted unquoted YAML scalars. Decode their original
+       numeric value before emitting decimal, e.g. "075123" was installed as 31315. */ -}}
+{{- $items := fromYamlArray (printf "- %s" $port) -}}
+{{- if ne (len $items) 1 -}}
+{{- fail (printf "%s must be an integer" .field) -}}
+{{- end -}}
+{{- $number := first $items -}}
+{{- $port = ternary "0" (toJson $number) (kindIs "invalid" $number) -}}
+{{- end -}}
 {{- if not (regexMatch "^[0-9]+$" $port) -}}
 {{- fail (printf "%s must be an integer" .field) -}}
 {{- end -}}
-{{- if and .enabled (ne (atoi $port) 0) -}}
+{{- if and (or (eq .serviceType "NodePort") (eq .serviceType "LoadBalancer")) (ne (atoi $port) 0) -}}
 nodePort: {{ atoi $port }}
 {{- end -}}
 {{- end -}}

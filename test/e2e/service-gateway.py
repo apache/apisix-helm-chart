@@ -20,6 +20,7 @@
 import json
 import os
 from pathlib import Path
+import secrets
 import subprocess
 import unittest
 
@@ -48,6 +49,41 @@ def kubectl(*args, manifest=None):
 
 
 class GatewayServiceTest(unittest.TestCase):
+    def test_reuse_legacy_node_ports(self):
+        helm = os.environ.get("HELM", "helm")
+        release = "ports-" + secrets.token_hex(4)
+        namespace = ["--namespace", release]
+        kubectl("create", "namespace", release)
+        self.addCleanup(kubectl, "delete", "namespace", release, "--wait=false")
+        self.addCleanup(subprocess.run, [helm, "uninstall", release, *namespace, "--ignore-not-found"], check=True)
+        values = {
+            "replicaCount": 0, "etcd": {"enabled": False},
+            "service": {"type": "NodePort", "http": {"nodePort": "075123"}, "tls": {"nodePort": False}},
+            "apisix": {
+                "deployment": {"mode": "standalone"}, "ssl": {"enabled": True},
+                "proxyProtocol": {"listenHttpPort": 9081, "listenHttpNodePort": "+30080",
+                                  "listenHttpsPort": 9444, "listenHttpsNodePort": "30444"},
+            },
+        }
+        subprocess.run([helm, "install", release, "apisix/apisix", "--version", "3.1.0", *namespace, "-f", "-"],
+                       input=json.dumps(values), text=True, check=True)
+
+        def live_gateway():
+            services = json.loads(kubectl(*namespace, "get", "services", "-l",
+                                          "app.kubernetes.io/service=apisix-gateway", "-o", "json"))["items"]
+            self.assertEqual(len(services), 1)
+            service = services[0]
+            return service["metadata"]["uid"], {p["name"]: p["nodePort"] for p in service["spec"]["ports"]}
+
+        uid, ports = live_gateway()
+        self.assertEqual(set(ports), FIXED_PORTS.keys())
+        self.assertEqual(ports["apisix-gateway"], 31315)
+        self.assertGreater(ports["apisix-gateway-tls"], 0)
+        self.assertEqual(ports["apisix-gateway-pp"], 30080)
+        self.assertEqual(ports["apisix-gateway-pp-tls"], 30444)
+        subprocess.run([helm, "upgrade", release, str(CHART), *namespace, "--reuse-values"], check=True)
+        self.assertEqual(live_gateway(), (uid, ports))
+
     def test_create_and_update(self):
         for service_type in ("ClusterIP", "NodePort", "LoadBalancer"):
             with self.subTest(service_type=service_type):
