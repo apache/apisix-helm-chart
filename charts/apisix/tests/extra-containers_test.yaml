@@ -105,3 +105,37 @@ tests:
       - equal:
           path: spec.template.spec.containers[1].args
           value: ["{{ ... }}", "{{ .Values.keepThisLiteral }}"]
+
+  - it: preserves apostrophes in templated environment variables and arguments
+    template: deployment.yaml
+    values: [extra-containers/message.yaml]
+    set:
+      sidecarMessage: "today's backup"
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[1].env[0].value
+          value: "today's backup"
+      - equal:
+          path: spec.template.spec.containers[1].args
+          value: ["today's backup"]
+
+  - it: preserves line breaks when expanding a string and keeps other field types
+    template: deployment.yaml
+    values: [extra-containers/message.yaml]
+    set:
+      sidecarMessage: &message |
+        first line
+        second line
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[1].env[0].value
+          value: *message
+      - equal:
+          path: spec.template.spec.containers[1].args
+          value: [*message]
+      - equal:
+          path: spec.template.spec.containers[1].securityContext.runAsNonRoot
+          value: true
+      - equal:
+          path: spec.template.spec.containers[1].resources.limits
+          value: {example.com/backup: 1}

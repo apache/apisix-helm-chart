@@ -510,6 +510,37 @@ GatewayProxy that does not exist.
 {{- end -}}
 {{- end -}}
 
+{{/* Expand extraContainers before toYaml chooses how to quote each string. */}}
+{{- define "apisix.extraContainers" -}}
+{{- $node := dict "root" . "value" .Values.extraContainers -}}
+{{- include "apisix.extraContainers.renderValue" $node -}}
+{{- toYaml $node.value -}}
+{{- end -}}
+
+{{/* Return the typed result in .value; include itself can only return text. */}}
+{{- define "apisix.extraContainers.renderValue" -}}
+{{- $value := .value -}}
+{{- if and (typeIs "string" $value) (contains "{{" $value) -}}
+  {{- $_ := set . "value" (tpl $value .root) -}}
+{{- else if or (kindIs "map" $value) (kindIs "slice" $value) -}}
+  {{- $isMap := kindIs "map" $value -}}
+  {{- $rendered := ternary (dict) (list) $isMap -}}
+  {{- range $key, $item := $value -}}
+    {{- $child := dict "root" $.root "value" $item -}}
+    {{- include "apisix.extraContainers.renderValue" $child -}}
+    {{- if $isMap -}}
+      {{- if contains "{{" $key -}}
+        {{- $key = tpl $key $.root -}}
+      {{- end -}}
+      {{- $_ := set $rendered $key $child.value -}}
+    {{- else -}}
+      {{- $rendered = append $rendered $child.value -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $_ := set . "value" $rendered -}}
+{{- end -}}
+{{- end -}}
+
 {{/*
 The deployment role APISIX runs with. mode "standalone" is file-driven
 standalone: rules come from the mounted apisix.yaml, which APISIX reads as a

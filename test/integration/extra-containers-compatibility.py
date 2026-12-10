@@ -41,7 +41,7 @@ class ExtraContainersTest(unittest.TestCase):
         deployment = cls.baseline / "templates/deployment.yaml"
         source = deployment.read_bytes()
         original = b"{{- toYaml .Values.extraContainers | nindent 8 }}"
-        current = b"{{- tpl (toYaml .Values.extraContainers) . | nindent 8 }}"
+        current = b'{{- include "apisix.extraContainers" . | nindent 8 }}'
         if source.count(original) + source.count(current) != 1:
             raise AssertionError("Expected exactly one recognized extraContainers renderer")
         deployment.write_bytes(source.replace(current, original))
@@ -139,6 +139,16 @@ class ExtraContainersTest(unittest.TestCase):
         container = workload["spec"]["template"]["spec"]["containers"][1]
         self.assertEqual(container["command"], ["sh", "-c"])
         self.assertEqual(container["args"], ["{{ ... }}", "{{ .Values.keepThisLiteral }}"])
+
+    def test_templated_string_contents_with_the_real_helm_cli(self):
+        fixture = self.chart / "tests/extra-containers/message.yaml"
+        values = yaml.safe_load(fixture.read_text(encoding="utf-8"))
+        for message in ("today's backup", "first line\nsecond line\n", "00123", "null", ""):
+            with self.subTest(message=message):
+                workload = yaml.safe_load(self.render({**values, "sidecarMessage": message}, workload_only=True))
+                container = workload["spec"]["template"]["spec"]["containers"][1]
+                self.assertEqual(container["env"], [{"name": "MESSAGE", "value": message}])
+                self.assertEqual(container["args"], [message])
 
 
 if __name__ == "__main__":

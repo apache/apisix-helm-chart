@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0
+sidecarResource: example.com/backup
+extraContainers:
+  - name: backup
+    image: busybox:1.28
+    env:
+      - name: MESSAGE
+        value: '{{ .Values.sidecarMessage }}'
+    args:
+      - '{{ .Values.sidecarMessage }}'
+    securityContext:
+      runAsNonRoot: true
+    resources:
+      limits:
+        '{{ .Values.sidecarResource }}': 1
