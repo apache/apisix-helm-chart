@@ -7,6 +7,7 @@ set:
 tests:
   - it: uses a nameless ConfigMap mount with a full custom configuration
     values:
+      - custom-plugins/mount-only.yaml
       - custom-plugins/full-config-mount.yaml
     asserts:
       - contains:
@@ -14,6 +15,18 @@ tests:
           content:
             name: plugin-plugin-files
             configMap: {name: plugin-files}
+        template: deployment.yaml
+
+  - it: accepts a mount-only entry with the default plugin list
+    values:
+      - custom-plugins/mount-only.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[?(@.name == "apisix")].volumeMounts
+          content:
+            name: plugin-plugin-files
+            subPath: handler.lua
+            mountPath: /opt/custom/apisix/plugins/mounted-plugin.lua
         template: deployment.yaml
 
   - it: ignores saved plugin entries while custom plugins are disabled
@@ -39,6 +52,36 @@ tests:
       apisix.customPlugins.plugins:
         - attrs:
             enabled: true
+    asserts: *invalidPluginName
+
+  - it: requires a name to append a mounted plugin to an explicit list
+    values:
+      - custom-plugins/mount-only.yaml
+    set:
+      apisix.plugins: [proxy-rewrite]
+    asserts: *invalidPluginName
+
+  - it: requires a name to configure attributes for a mounted plugin
+    set:
+      apisix.customPlugins.plugins:
+        - attrs: {enabled: true}
+          configMap:
+            name: plugin-files
+            mounts: [{key: handler.lua, path: /opt/custom/handler.lua}]
+    asserts: *invalidPluginName
+
+  - it: rejects a nameless entry without any mounted files
+    set:
+      apisix.customPlugins.plugins:
+        - configMap: {name: plugin-files, mounts: []}
+    asserts: *invalidPluginName
+
+  - it: rejects a nameless entry whose mount lacks a target path
+    set:
+      apisix.customPlugins.plugins:
+        - configMap:
+            name: plugin-files
+            mounts: [{key: handler.lua}]
     asserts: *invalidPluginName
 
   - it: rejects an empty plugin name

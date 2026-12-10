@@ -15,6 +15,17 @@
         }
       },
       "then": {
+        "if": {
+          "required": ["plugins"],
+          "properties": {"plugins": {"type": "array", "minItems": 1}}
+        },
+        "then": {
+          "properties": {
+            "customPlugins": {
+              "properties": {"plugins": {"items": {"required": ["name"]}}}
+            }
+          }
+        },
         "properties": {
           "customPlugins": {
             "description": "Custom HTTP plugins included in the chart-generated APISIX configuration.",
@@ -23,8 +34,10 @@
                 "type": "array",
                 "items": {
                   "type": "object",
-                  "required": ["name"],
-                  "$comment": "The deployment template validates optional ConfigMap fields when custom plugins are enabled.",
+                  "anyOf": [
+                    {"required": ["name"]},
+                    {"$ref": "#/definitions/mountOnlyPlugin"}
+                  ],
                   "properties": {
                     "name": {
                       "type": "string",
@@ -56,6 +69,34 @@
       },
       "minItems": 0,
       "uniqueItems": true
+    }
+  },
+  "definitions": {
+    "mountOnlyPlugin": {
+      "description": "A ConfigMap file mount that neither registers a plugin nor sets plugin attributes.",
+      "required": ["configMap"],
+      "properties": {
+        "attrs": {"enum": [null, false, 0, "", [], {}]},
+        "configMap": {
+          "type": "object",
+          "required": ["name", "mounts"],
+          "properties": {
+            "name": {"type": "string", "pattern": "\\S"},
+            "mounts": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": ["key", "path"],
+                "properties": {
+                  "key": {"type": "string", "pattern": "\\S"},
+                  "path": {"type": "string", "pattern": "\\S"}
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

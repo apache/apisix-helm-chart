@@ -45,6 +45,15 @@ class CustomPluginUpgradeTest(unittest.TestCase):
         data = subprocess.check_output(self.kubectl + ["get", "configmap", release + "-apisix", "-o", "json"])
         return yaml.safe_load(json.loads(data)["data"]["config.yaml"])
 
+    def assert_plugin_files_mounted(self, release):
+        workload = subprocess.check_output(self.kubectl + ["get", "deployment", release + "-apisix", "-o", "json"])
+        pod = json.loads(workload)["spec"]["template"]["spec"]
+        container = next(c for c in pod["containers"] if c["name"] == "apisix")
+        volume = next(v for v in pod["volumes"] if v["name"] == "plugin-plugin-files")
+        self.assertEqual(volume["configMap"]["name"], "plugin-files")
+        self.assertIn({"name": "plugin-plugin-files", "subPath": "handler.lua",
+                       "mountPath": "/opt/custom/apisix/plugins/mounted-plugin.lua"}, container["volumeMounts"])
+
     def test_reuse_disabled_placeholder(self):
         saved = {"enabled": False, "plugins": [{}]}
         for release, flags, message in [
@@ -63,21 +72,39 @@ class CustomPluginUpgradeTest(unittest.TestCase):
                 self.assertIn(message, result.stderr)
 
     def test_reuse_mount_only_entry_with_full_configuration(self):
-        fixture = CHART / "tests/custom-plugins/full-config-mount.yaml"
-        self.install_legacy("mount-only", "--values", str(fixture))
+        fixtures = CHART / "tests/custom-plugins"
+        self.install_legacy("mount-only", "--values", str(fixtures / "mount-only.yaml"),
+                            "--values", str(fixtures / "full-config-mount.yaml"))
         upgrade = self.helm + ["upgrade", "mount-only", str(CHART), "--reuse-values"]
         subprocess.run(upgrade, check=True, stdout=subprocess.DEVNULL)
         self.assertEqual(self.live_config("mount-only")["plugins"], ["mounted-plugin"])
-        workload = subprocess.check_output(self.kubectl + ["get", "deployment", "mount-only-apisix", "-o", "json"])
-        pod = json.loads(workload)["spec"]["template"]["spec"]
-        container = next(c for c in pod["containers"] if c["name"] == "apisix")
-        volume = next(v for v in pod["volumes"] if v["name"] == "plugin-plugin-files")
-        self.assertEqual(volume["configMap"]["name"], "plugin-files")
-        self.assertIn({"name": "plugin-plugin-files", "subPath": "handler.lua",
-                       "mountPath": "/opt/custom/apisix/plugins/mounted-plugin.lua"}, container["volumeMounts"])
-        result = subprocess.run(upgrade + ["--set", "apisix.fullCustomConfig.enabled=false"], capture_output=True, text=True)
+        self.assert_plugin_files_mounted("mount-only")
+        result = subprocess.run(upgrade + ["--set", "apisix.fullCustomConfig.enabled=false",
+                                           "--set-json", 'apisix.plugins=["proxy-rewrite"]'],
+                                capture_output=True, text=True)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("missing property 'name'", result.stderr)
+
+    def test_reuse_mount_only_entry_with_default_plugin_list(self):
+        fixture = CHART / "tests/custom-plugins/mount-only.yaml"
+        for release, flags, message in [
+            ("default-list", [], "missing property 'name'"),
+            ("default-list-skip", ["--skip-schema-validation"], "must be a non-blank string"),
+        ]:
+            with self.subTest(release=release):
+                self.install_legacy(release, "--values", str(fixture))
+                self.assert_plugin_files_mounted(release)
+                self.assertNotIn("plugins", self.live_config(release))
+                upgrade = self.helm + ["upgrade", release, str(CHART), "--reuse-values"] + flags
+                subprocess.run(upgrade, check=True, stdout=subprocess.DEVNULL)
+                config = self.live_config(release)
+                self.assertIsInstance(config["apisix"], dict)
+                self.assertNotIn("plugins", config)
+                self.assert_plugin_files_mounted(release)
+                result = subprocess.run(upgrade + ["--set-json", 'apisix.plugins=["proxy-rewrite"]'],
+                                        capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(message, result.stderr)
 
     def test_reuse_plugin_name_with_trailing_space(self):
         saved = {"enabled": True, "plugins": [{

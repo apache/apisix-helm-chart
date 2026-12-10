@@ -19,6 +19,7 @@ set:
 tests:
   - it: mounts plugin code without a redundant plugin name when using a full custom configuration
     values:
+      - custom-plugins/mount-only.yaml
       - custom-plugins/full-config-mount.yaml
     asserts:
       - equal:
@@ -27,14 +28,16 @@ tests:
           innerPath: plugins
           value: [mounted-plugin]
         template: configmap.yaml
-      - contains:
+      - &pluginFilesVolume
+        contains:
           path: spec.template.spec.volumes
           content:
             name: plugin-plugin-files
             configMap: {name: plugin-files}
           count: 1
         template: deployment.yaml
-      - contains:
+      - &pluginFilesMount
+        contains:
           path: spec.template.spec.containers[?(@.name == "apisix")].volumeMounts
           content:
             name: plugin-plugin-files
@@ -42,6 +45,26 @@ tests:
             mountPath: /opt/custom/apisix/plugins/mounted-plugin.lua
           count: 1
         template: deployment.yaml
+
+  - it: mounts plugin files without overriding the default APISIX plugin list
+    values:
+      - custom-plugins/mount-only.yaml
+    set:
+      apisix.plugins: []
+    asserts:
+      - isType:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: apisix
+          type: map[string]interface {}
+        template: configmap.yaml
+      - notExists:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: plugins
+        template: configmap.yaml
+      - *pluginFilesVolume
+      - *pluginFilesMount
 
   - it: trims custom names consistently in the plugin list and attribute keys
     set:

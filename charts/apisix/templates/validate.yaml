@@ -21,8 +21,22 @@ limitations under the License.
 {{- /* Helm's schema regexp treats some Unicode whitespace as nonblank. */}}
 {{- if and (.Values.apisix.customPlugins).enabled (not (.Values.apisix.fullCustomConfig).enabled) }}
 {{- range $i, $plugin := .Values.apisix.customPlugins.plugins }}
-{{- if not (and (kindIs "map" $plugin) (typeIs "string" $plugin.name) (trim $plugin.name)) }}
-{{- fail (printf "apisix.customPlugins.plugins[%d].name must be a non-blank string" $i) }}
+{{- if and (kindIs "map" $plugin) (typeIs "string" $plugin.name) (trim $plugin.name) }}
+{{- continue }}
+{{- end }}
+{{- $error := printf "apisix.customPlugins.plugins[%d].name must be a non-blank string" $i }}
+{{- if or (not (kindIs "map" $plugin)) (hasKey $plugin "name") $.Values.apisix.plugins $plugin.attrs }}
+{{- fail $error }}
+{{- end }}
+{{- /* With the APISIX default plugin list, a nameless entry can supply just the mounted files. */}}
+{{- $cm := $plugin.configMap }}
+{{- if not (and (kindIs "map" $cm) (typeIs "string" $cm.name) (trim $cm.name) (kindIs "slice" $cm.mounts) $cm.mounts) }}
+{{- fail $error }}
+{{- end }}
+{{- range $mount := $cm.mounts }}
+{{- if not (and (kindIs "map" $mount) (typeIs "string" $mount.key) (trim $mount.key) (typeIs "string" $mount.path) (trim $mount.path)) }}
+{{- fail $error }}
+{{- end }}
 {{- end }}
 {{- end }}
 {{- end }}
