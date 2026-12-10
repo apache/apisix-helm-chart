@@ -1,6 +1,57 @@
 {
   "$schema": "https://json-schema.org/draft-07/schema#",
   "properties": {
+    "apisix": {
+      "if": {
+        "required": ["customPlugins"],
+        "properties": {
+          "customPlugins": {
+            "required": ["enabled"],
+            "properties": {"enabled": {"const": true}}
+          },
+          "fullCustomConfig": {
+            "properties": {"enabled": {"not": {"const": true}}}
+          }
+        }
+      },
+      "then": {
+        "if": {
+          "required": ["plugins"],
+          "properties": {"plugins": {"type": "array", "minItems": 1}}
+        },
+        "then": {
+          "properties": {
+            "customPlugins": {
+              "properties": {"plugins": {"items": {"required": ["name"]}}}
+            }
+          }
+        },
+        "properties": {
+          "customPlugins": {
+            "description": "Custom HTTP plugins included in the chart-generated APISIX configuration.",
+            "properties": {
+              "plugins": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "anyOf": [
+                    {"required": ["name"]},
+                    {"$ref": "#/definitions/mountOnlyPlugin"}
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "description": "Custom plugin name containing at least one non-whitespace character.",
+                      "pattern": "\\S"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "plugins": {
       "description": "APISIX plugins to be enabled",
       "type": "array",
@@ -18,75 +69,34 @@
       },
       "minItems": 0,
       "uniqueItems": true
-    },
-    "customPlugins": {
-      "description": "customPlugins allows you to mount your own HTTP plugins",
-      "type": "object",
+    }
+  },
+  "definitions": {
+    "mountOnlyPlugin": {
+      "description": "A ConfigMap file mount that neither registers a plugin nor sets plugin attributes.",
+      "required": ["configMap"],
       "properties": {
-        "enabled": {
-          "type": "boolean"
-        },
-        "luaPath": {
-          "type": "string"
-        },
-        "plugins": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "name": {
-                "type": "string",
-                "minLength": 1
-              },
-              "attrs": {
-                "type": "object"
-              },
-              "configMap": {
+        "attrs": {"enum": [null, false, 0, "", [], {}]},
+        "configMap": {
+          "type": "object",
+          "required": ["name", "mounts"],
+          "properties": {
+            "name": {"type": "string", "pattern": "\\S"},
+            "mounts": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
                 "type": "object",
+                "required": ["path"],
                 "properties": {
-                  "name": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "mounts": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "key": {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        "path": {
-                          "type": "string",
-                          "minLength": 1
-                        }
-                      },
-                      "required": [
-                        "key",
-                        "path"
-                      ]
-                    }
-                  }
-                },
-                "required": [
-                  "name",
-                  "mounts"
-                ]
+                  "key": {"type": ["string", "null"]},
+                  "path": {"type": "string", "pattern": "\\S"}
+                }
               }
-            },
-            "required": [
-              "name",
-              "configMap"
-            ]
+            }
           }
         }
-      },
-      "required": [
-        "enabled",
-        "luaPath",
-        "plugins"
-      ]
+      }
     }
   }
 }

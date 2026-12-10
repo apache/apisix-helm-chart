@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: Apache-2.0
+# Run with --skip-schema-validation to exercise the chart's template validation.
+suite: APISIX custom plugin names with schema validation disabled
+set:
+  etcd.enabled: false
+  apisix.customPlugins.enabled: true
+tests:
+  - it: uses a nameless ConfigMap mount with a full custom configuration
+    values:
+      - custom-plugins/mount-only.yaml
+      - custom-plugins/full-config-mount.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: plugin-plugin-files
+            configMap: {name: plugin-files}
+        template: deployment.yaml
+
+  - it: accepts a mount-only entry with the default plugin list
+    values:
+      - custom-plugins/mount-only.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[?(@.name == "apisix")].volumeMounts
+          content:
+            name: plugin-plugin-files
+            subPath: handler.lua
+            mountPath: /opt/custom/apisix/plugins/mounted-plugin.lua
+        template: deployment.yaml
+
+  - it: accepts a nameless whole-directory mount when the key is omitted
+    values:
+      - custom-plugins/mount-directory.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[?(@.name == "apisix")].volumeMounts
+          content: {name: plugin-plugin-files, mountPath: /opt/custom/apisix/plugins}
+        template: deployment.yaml
+
+  - it: ignores saved plugin entries while custom plugins are disabled
+    values:
+      - custom-plugins/disabled-placeholders.yaml
+    set:
+      apisix.customPlugins.enabled: false
+    asserts:
+      - isKind:
+          of: Deployment
+        template: deployment.yaml
+
+  - it: rejects an empty plugin entry
+    set:
+      apisix.customPlugins.plugins: [{}]
+    asserts: &invalidPluginName
+      - failedTemplate:
+          errorMessage: apisix.customPlugins.plugins[0].name must be a non-blank string
+        template: validate.yaml
+
+  - it: rejects plugin attributes without a plugin name
+    set:
+      apisix.customPlugins.plugins:
+        - attrs:
+            enabled: true
+    asserts: *invalidPluginName
+
+  - it: requires a name to append a mounted plugin to an explicit list
+    values:
+      - custom-plugins/mount-only.yaml
+    set:
+      apisix.plugins: [proxy-rewrite]
+    asserts: *invalidPluginName
+
+  - it: requires a name to configure attributes for a mounted plugin
+    set:
+      apisix.customPlugins.plugins:
+        - attrs: {enabled: true}
+          configMap:
+            name: plugin-files
+            mounts: [{key: handler.lua, path: /opt/custom/handler.lua}]
+    asserts: *invalidPluginName
+
+  - it: rejects a nameless entry without any mounted files
+    set:
+      apisix.customPlugins.plugins:
+        - configMap: {name: plugin-files, mounts: []}
+    asserts: *invalidPluginName
+
+  - it: rejects a nameless entry whose mount lacks a target path
+    set:
+      apisix.customPlugins.plugins:
+        - configMap:
+            name: plugin-files
+            mounts: [{key: handler.lua}]
+    asserts: *invalidPluginName
+
+  - it: rejects a non-string subPath key on a nameless mount
+    set:
+      apisix.customPlugins.plugins:
+        - configMap:
+            name: plugin-files
+            mounts: [{key: 42, path: /opt/custom/handler.lua}]
+    asserts: *invalidPluginName
+
+  - it: rejects an empty plugin name
+    set:
+      apisix.customPlugins.plugins: [{name: ""}]
+    asserts: *invalidPluginName
+
+  - it: rejects a whitespace-only plugin name
+    set:
+      apisix.customPlugins.plugins: [{name: " \t "}]
+    asserts: *invalidPluginName
+
+  - it: rejects a plugin name containing only a nonbreaking space
+    set:
+      apisix.customPlugins.plugins: [{name: "\u00a0"}]
+    asserts: *invalidPluginName
+
+  - it: rejects a numeric plugin name
+    values:
+      - custom-plugins/numeric-name.yaml
+    asserts: *invalidPluginName
+
+  - it: rejects a null plugin name
+    set:
+      apisix.customPlugins.plugins: [{name: null}]
+    asserts: *invalidPluginName

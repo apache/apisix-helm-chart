@@ -2,7 +2,7 @@
 """Prepare old defaults for helm-unittest; do not render or assert templates.
 
 Usage: python3 test/prepare-old-values-chart.py /tmp/apisix-old-values
-Then: helm unittest /tmp/apisix-old-values --file tests/etcd-access_old-values.yaml
+Then: helm unittest /tmp/apisix-old-values --file 'tests/*_old-values.yaml'
 Requires: PyYAML==6.0.4
 """
 
@@ -14,7 +14,7 @@ import yaml
 
 
 def old_defaults(values):
-    """Reproduce the four deletions made by the original etcd-access.sh."""
+    """Remove chart defaults that were absent in the legacy test cases."""
     keys = {"networkPolicy", "preUpgradeJob", "disasterRecovery", "defrag"}
     document = yaml.safe_load(values)
     if not isinstance(document, dict) or not isinstance(document.get("etcd"), dict):
@@ -24,6 +24,7 @@ def old_defaults(values):
         raise ValueError(f"Missing etcd defaults: {sorted(missing)}")
     for key in keys:
         del document["etcd"][key]
+    del document["apisix"]["disableUpstreamHealthcheck"]
     return yaml.safe_dump(document, sort_keys=False)
 
 

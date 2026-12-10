@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0
+# The prepared chart lacks apisix.disableUpstreamHealthcheck in values.yaml.
+suite: APISIX upstream health checks with old chart defaults
+templates:
+  - configmap.yaml
+  - deployment.yaml
+tests:
+  - it: leaves health checks to APISIX when the reused values predate the setting
+    release:
+      upgrade: true
+    set:
+      etcd.enabled: false
+      extraEnvVars:
+        - name: HELM_UNITTEST_HAS_HEALTHCHECK_SETTING
+          value: '{{ hasKey .Values.apisix "disableUpstreamHealthcheck" }}'
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "apisix")].env[?(@.name == "HELM_UNITTEST_HAS_HEALTHCHECK_SETTING")].value
+          value: "false"
+        template: deployment.yaml
+      - isType:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: apisix
+          type: map[string]interface {}
+        template: configmap.yaml
+      - notExists:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: apisix.disable_upstream_healthcheck
+        template: configmap.yaml

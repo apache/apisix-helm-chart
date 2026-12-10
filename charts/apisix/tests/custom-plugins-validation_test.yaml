@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: APISIX custom plugin ConfigMap validation
+set:
+  etcd.enabled: false
+  apisix.customPlugins.enabled: true
+tests:
+  - it: validates the ConfigMap for a mount-only entry with a full custom configuration
+    set:
+      apisix.fullCustomConfig.enabled: true
+      apisix.customPlugins.plugins: [{configMap: bad}]
+    asserts:
+      - failedTemplate:
+          errorMessage: apisix.customPlugins.plugins[].configMap must be an object
+
+  - it: rejects a string in place of a ConfigMap object
+    set:
+      apisix.customPlugins.plugins:
+        - name: image-plugin
+          configMap: bad
+    asserts: &invalidObject
+      - failedTemplate:
+          errorMessage: apisix.customPlugins.plugins[].configMap must be an object
+
+  - it: rejects false in place of a ConfigMap object
+    set:
+      apisix.customPlugins.plugins:
+        - name: image-plugin
+          configMap: false
+    asserts: *invalidObject
+
+  - it: rejects true in place of a ConfigMap object
+    set:
+      apisix.customPlugins.plugins:
+        - name: image-plugin
+          configMap: true
+    asserts: *invalidObject
+
+  - it: rejects a list in place of a ConfigMap object
+    set:
+      apisix.customPlugins.plugins:
+        - name: image-plugin
+          configMap: []
+    asserts: *invalidObject
+
+  - it: rejects a numeric ConfigMap name
+    set:
+      apisix.customPlugins.plugins:
+        - name: image-plugin
+          configMap:
+            name: 123
+    asserts: &invalidName
+      - failedTemplate:
+          errorMessage: apisix.customPlugins.plugins[].configMap.name must be a string
+
+  - it: rejects a boolean ConfigMap name
+    set:
+      apisix.customPlugins.plugins:
+        - name: image-plugin
+          configMap:
+            name: false
+    asserts: *invalidName
