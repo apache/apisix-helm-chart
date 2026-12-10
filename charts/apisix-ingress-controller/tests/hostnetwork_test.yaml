@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: Ingress controller host networking
+templates:
+  - "*.yaml"
+tests:
+  - it: omits host networking and the DNS policy by default
+    asserts: &ordinaryPod
+      - notExists:
+          path: spec.template.spec.hostNetwork
+        documentSelector: &pod {path: kind, value: Deployment}
+      - notExists:
+          path: spec.template.spec.dnsPolicy
+        documentSelector: *pod
+  - it: omits both pod fields when host networking is explicitly disabled
+    set:
+      deployment.hostNetwork: false
+    asserts: *ordinaryPod
+  - it: enables host networking with cluster DNS
+    set:
+      deployment.hostNetwork: true
+    asserts:
+      - equal:
+          path: spec.template.spec.hostNetwork
+          value: true
+        documentSelector: *pod
+      - equal:
+          path: spec.template.spec.dnsPolicy
+          value: ClusterFirstWithHostNet
+        documentSelector: *pod
+  - it: rejects the string 'invalid'
+    set:
+      deployment.hostNetwork: "invalid"
+    asserts: &invalidType
+      - failedTemplate:
+          errorMessage: deployment.hostNetwork must be a boolean
+  - it: rejects the string 'true'
+    set:
+      deployment.hostNetwork: "true"
+    asserts: *invalidType
+  - it: rejects the string 'false'
+    set:
+      deployment.hostNetwork: "false"
+    asserts: *invalidType
+  - it: rejects the string 'yes'
+    set:
+      deployment.hostNetwork: "yes"
+    asserts: *invalidType
+  - it: rejects an empty string
+    set:
+      deployment.hostNetwork: ""
+    asserts: *invalidType
+  - it: rejects a non-zero integer
+    set:
+      deployment.hostNetwork: 123
+    asserts: *invalidType
+  - it: rejects zero
+    set:
+      deployment.hostNetwork: 0
+    asserts: *invalidType
+  - it: rejects a fractional number
+    set:
+      deployment.hostNetwork: 1.5
+    asserts: *invalidType
+  - it: rejects an empty list
+    set:
+      deployment.hostNetwork: []
+    asserts: *invalidType
+  - it: rejects an empty map
+    set:
+      deployment.hostNetwork: {}
+    asserts: *invalidType
+  - it: rejects null
+    set:
+      deployment.hostNetwork: null
+    asserts: *invalidType

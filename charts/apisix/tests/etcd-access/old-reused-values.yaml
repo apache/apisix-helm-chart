@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: Apache-2.0
+# Equivalent subchart inputs after removing the four parent defaults in chart 2.x:
+# the dependency keeps its own defaults, including networkPolicy.allowExternal: true.
+etcd:
+  networkPolicy:
+    allowExternal: true
+  preUpgradeJob:
+    podLabels: null
+  disasterRecovery:
+    cronjob:
+      podLabels: null
+  defrag:
+    cronjob:
+      podLabels: null

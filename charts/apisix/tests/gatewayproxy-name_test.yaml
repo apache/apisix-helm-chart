@@ -1,0 +1,647 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: GatewayProxy names through parent chart
+release:
+  name: parent-gatewayproxy-test
+tests:
+- it: release-template, createDefault=false
+  set:
+    ingress-controller.gatewayProxy.createDefault: false
+    ingress-controller.gatewayProxy.name: '{{ .Release.Name }}-config'
+    etcd.enabled: false
+    apisix.admin.credentials.admin: AdminKeyForGatewayProxyTests12345
+    ingress-controller.enabled: true
+    ingress-controller.gatewayProxy.provider.controlPlane.service.name: parent-gatewayproxy-test-apisix-admin
+    ingress-controller.gatewayProxy.provider.controlPlane.auth.adminKey.value: AdminKeyForGatewayProxyTests12345
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - hasDocuments:
+      count: 1
+    template: ingress-controller-gatewayproxy.yaml
+  - hasDocuments:
+      count: 0
+    template: charts/ingress-controller/templates/gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - isKind:
+      of: GatewayProxy
+    documentSelector:
+      path: kind
+      value: GatewayProxy
+  - isKind:
+      of: GatewayProxy
+    template: ingress-controller-gatewayproxy.yaml
+  - equal:
+      path: spec.parameters.name
+      value: parent-gatewayproxy-test-config
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - isType:
+      path: spec.parameters.name
+      type: string
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - equal:
+      path: metadata.name
+      value: parent-gatewayproxy-test-config
+    template: ingress-controller-gatewayproxy.yaml
+  - isType:
+      path: metadata.name
+      type: string
+    template: ingress-controller-gatewayproxy.yaml
+- it: numeric, createDefault=false
+  set:
+    ingress-controller.gatewayProxy.createDefault: false
+    ingress-controller.gatewayProxy.name: '123'
+    etcd.enabled: false
+    apisix.admin.credentials.admin: AdminKeyForGatewayProxyTests12345
+    ingress-controller.enabled: true
+    ingress-controller.gatewayProxy.provider.controlPlane.service.name: parent-gatewayproxy-test-apisix-admin
+    ingress-controller.gatewayProxy.provider.controlPlane.auth.adminKey.value: AdminKeyForGatewayProxyTests12345
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - hasDocuments:
+      count: 1
+    template: ingress-controller-gatewayproxy.yaml
+  - hasDocuments:
+      count: 0
+    template: charts/ingress-controller/templates/gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - isKind:
+      of: GatewayProxy
+    documentSelector:
+      path: kind
+      value: GatewayProxy
+  - isKind:
+      of: GatewayProxy
+    template: ingress-controller-gatewayproxy.yaml
+  - equal:
+      path: spec.parameters.name
+      value: '123'
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - isType:
+      path: spec.parameters.name
+      type: string
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - equal:
+      path: metadata.name
+      value: '123'
+    template: ingress-controller-gatewayproxy.yaml
+  - isType:
+      path: metadata.name
+      type: string
+    template: ingress-controller-gatewayproxy.yaml
+- it: boolean-like, createDefault=false
+  set:
+    ingress-controller.gatewayProxy.createDefault: false
+    ingress-controller.gatewayProxy.name: 'true'
+    etcd.enabled: false
+    apisix.admin.credentials.admin: AdminKeyForGatewayProxyTests12345
+    ingress-controller.enabled: true
+    ingress-controller.gatewayProxy.provider.controlPlane.service.name: parent-gatewayproxy-test-apisix-admin
+    ingress-controller.gatewayProxy.provider.controlPlane.auth.adminKey.value: AdminKeyForGatewayProxyTests12345
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - hasDocuments:
+      count: 1
+    template: ingress-controller-gatewayproxy.yaml
+  - hasDocuments:
+      count: 0
+    template: charts/ingress-controller/templates/gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - isKind:
+      of: GatewayProxy
+    documentSelector:
+      path: kind
+      value: GatewayProxy
+  - isKind:
+      of: GatewayProxy
+    template: ingress-controller-gatewayproxy.yaml
+  - equal:
+      path: spec.parameters.name
+      value: 'true'
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - isType:
+      path: spec.parameters.name
+      type: string
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - equal:
+      path: metadata.name
+      value: 'true'
+    template: ingress-controller-gatewayproxy.yaml
+  - isType:
+      path: metadata.name
+      type: string
+    template: ingress-controller-gatewayproxy.yaml
+- it: template-context, createDefault=false
+  set:
+    ingress-controller.gatewayProxy.createDefault: false
+    ingress-controller.gatewayProxy.name: '{{ base .Template.Name | trimSuffix ".yaml" }}-config'
+    etcd.enabled: false
+    apisix.admin.credentials.admin: AdminKeyForGatewayProxyTests12345
+    ingress-controller.enabled: true
+    ingress-controller.gatewayProxy.provider.controlPlane.service.name: parent-gatewayproxy-test-apisix-admin
+    ingress-controller.gatewayProxy.provider.controlPlane.auth.adminKey.value: AdminKeyForGatewayProxyTests12345
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - hasDocuments:
+      count: 1
+    template: ingress-controller-gatewayproxy.yaml
+  - hasDocuments:
+      count: 0
+    template: charts/ingress-controller/templates/gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - isKind:
+      of: GatewayProxy
+    documentSelector:
+      path: kind
+      value: GatewayProxy
+  - isKind:
+      of: GatewayProxy
+    template: ingress-controller-gatewayproxy.yaml
+  - isType:
+      path: spec.parameters.name
+      type: string
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - matchRegex:
+      path: spec.parameters.name
+      pattern: ^(ingress-class|gatewayproxy)-config$
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - isType:
+      path: metadata.name
+      type: string
+    template: ingress-controller-gatewayproxy.yaml
+  - matchRegex:
+      path: metadata.name
+      pattern: ^(ingress-class|gatewayproxy)-config$
+    template: ingress-controller-gatewayproxy.yaml
+  - exists:
+      path: data.names
+      parse: json
+      innerPath: $[?(@.reference == @.actual)]
+    template: extra-list.yaml
+  values:
+  - gatewayproxy-name/consistency.yaml
+- it: random-template, createDefault=false
+  set:
+    ingress-controller.gatewayProxy.createDefault: false
+    ingress-controller.gatewayProxy.name: '{{ randAlphaNum 12 | lower }}'
+    etcd.enabled: false
+    apisix.admin.credentials.admin: AdminKeyForGatewayProxyTests12345
+    ingress-controller.enabled: true
+    ingress-controller.gatewayProxy.provider.controlPlane.service.name: parent-gatewayproxy-test-apisix-admin
+    ingress-controller.gatewayProxy.provider.controlPlane.auth.adminKey.value: AdminKeyForGatewayProxyTests12345
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - hasDocuments:
+      count: 1
+    template: ingress-controller-gatewayproxy.yaml
+  - hasDocuments:
+      count: 0
+    template: charts/ingress-controller/templates/gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - isKind:
+      of: GatewayProxy
+    documentSelector:
+      path: kind
+      value: GatewayProxy
+  - isKind:
+      of: GatewayProxy
+    template: ingress-controller-gatewayproxy.yaml
+  - isType:
+      path: spec.parameters.name
+      type: string
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - matchRegex:
+      path: spec.parameters.name
+      pattern: ^[a-z0-9]{12}$
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - isType:
+      path: metadata.name
+      type: string
+    template: ingress-controller-gatewayproxy.yaml
+  - matchRegex:
+      path: metadata.name
+      pattern: ^[a-z0-9]{12}$
+    template: ingress-controller-gatewayproxy.yaml
+  - exists:
+      path: data.names
+      parse: json
+      innerPath: $[?(@.reference == @.actual)]
+    template: extra-list.yaml
+  values:
+  - gatewayproxy-name/consistency.yaml
+- it: single-evaluation, createDefault=false
+  set:
+    ingress-controller.gatewayProxy.createDefault: false
+    ingress-controller.gatewayProxy.name: '{{ if .Values.gatewayProxy.unitTestEvaluated }}{{ fail "gatewayProxy.name
+      evaluated more than once" }}{{ end }}{{ $_ := set .Values.gatewayProxy "unitTestEvaluated" true }}gatewayproxy-once'
+    etcd.enabled: false
+    apisix.admin.credentials.admin: AdminKeyForGatewayProxyTests12345
+    ingress-controller.enabled: true
+    ingress-controller.gatewayProxy.provider.controlPlane.service.name: parent-gatewayproxy-test-apisix-admin
+    ingress-controller.gatewayProxy.provider.controlPlane.auth.adminKey.value: AdminKeyForGatewayProxyTests12345
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - hasDocuments:
+      count: 1
+    template: ingress-controller-gatewayproxy.yaml
+  - hasDocuments:
+      count: 0
+    template: charts/ingress-controller/templates/gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - isKind:
+      of: GatewayProxy
+    documentSelector:
+      path: kind
+      value: GatewayProxy
+  - isKind:
+      of: GatewayProxy
+    template: ingress-controller-gatewayproxy.yaml
+  - equal:
+      path: spec.parameters.name
+      value: gatewayproxy-once
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - isType:
+      path: spec.parameters.name
+      type: string
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - equal:
+      path: metadata.name
+      value: gatewayproxy-once
+    template: ingress-controller-gatewayproxy.yaml
+  - isType:
+      path: metadata.name
+      type: string
+    template: ingress-controller-gatewayproxy.yaml
+- it: release-template, createDefault=true
+  set:
+    ingress-controller.gatewayProxy.createDefault: true
+    ingress-controller.gatewayProxy.name: '{{ .Release.Name }}-config'
+    etcd.enabled: false
+    apisix.admin.credentials.admin: AdminKeyForGatewayProxyTests12345
+    ingress-controller.enabled: true
+    ingress-controller.gatewayProxy.provider.controlPlane.service.name: parent-gatewayproxy-test-apisix-admin
+    ingress-controller.gatewayProxy.provider.controlPlane.auth.adminKey.value: AdminKeyForGatewayProxyTests12345
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - hasDocuments:
+      count: 1
+    template: charts/ingress-controller/templates/gatewayproxy.yaml
+  - hasDocuments:
+      count: 0
+    template: ingress-controller-gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - isKind:
+      of: GatewayProxy
+    documentSelector:
+      path: kind
+      value: GatewayProxy
+  - isKind:
+      of: GatewayProxy
+    template: charts/ingress-controller/templates/gatewayproxy.yaml
+  - equal:
+      path: spec.parameters.name
+      value: parent-gatewayproxy-test-config
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - isType:
+      path: spec.parameters.name
+      type: string
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - equal:
+      path: metadata.name
+      value: parent-gatewayproxy-test-config
+    template: charts/ingress-controller/templates/gatewayproxy.yaml
+  - isType:
+      path: metadata.name
+      type: string
+    template: charts/ingress-controller/templates/gatewayproxy.yaml
+- it: numeric, createDefault=true
+  set:
+    ingress-controller.gatewayProxy.createDefault: true
+    ingress-controller.gatewayProxy.name: '123'
+    etcd.enabled: false
+    apisix.admin.credentials.admin: AdminKeyForGatewayProxyTests12345
+    ingress-controller.enabled: true
+    ingress-controller.gatewayProxy.provider.controlPlane.service.name: parent-gatewayproxy-test-apisix-admin
+    ingress-controller.gatewayProxy.provider.controlPlane.auth.adminKey.value: AdminKeyForGatewayProxyTests12345
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - hasDocuments:
+      count: 1
+    template: charts/ingress-controller/templates/gatewayproxy.yaml
+  - hasDocuments:
+      count: 0
+    template: ingress-controller-gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - isKind:
+      of: GatewayProxy
+    documentSelector:
+      path: kind
+      value: GatewayProxy
+  - isKind:
+      of: GatewayProxy
+    template: charts/ingress-controller/templates/gatewayproxy.yaml
+  - equal:
+      path: spec.parameters.name
+      value: '123'
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - isType:
+      path: spec.parameters.name
+      type: string
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - equal:
+      path: metadata.name
+      value: '123'
+    template: charts/ingress-controller/templates/gatewayproxy.yaml
+  - isType:
+      path: metadata.name
+      type: string
+    template: charts/ingress-controller/templates/gatewayproxy.yaml
+- it: boolean-like, createDefault=true
+  set:
+    ingress-controller.gatewayProxy.createDefault: true
+    ingress-controller.gatewayProxy.name: 'true'
+    etcd.enabled: false
+    apisix.admin.credentials.admin: AdminKeyForGatewayProxyTests12345
+    ingress-controller.enabled: true
+    ingress-controller.gatewayProxy.provider.controlPlane.service.name: parent-gatewayproxy-test-apisix-admin
+    ingress-controller.gatewayProxy.provider.controlPlane.auth.adminKey.value: AdminKeyForGatewayProxyTests12345
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - hasDocuments:
+      count: 1
+    template: charts/ingress-controller/templates/gatewayproxy.yaml
+  - hasDocuments:
+      count: 0
+    template: ingress-controller-gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - isKind:
+      of: GatewayProxy
+    documentSelector:
+      path: kind
+      value: GatewayProxy
+  - isKind:
+      of: GatewayProxy
+    template: charts/ingress-controller/templates/gatewayproxy.yaml
+  - equal:
+      path: spec.parameters.name
+      value: 'true'
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - isType:
+      path: spec.parameters.name
+      type: string
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - equal:
+      path: metadata.name
+      value: 'true'
+    template: charts/ingress-controller/templates/gatewayproxy.yaml
+  - isType:
+      path: metadata.name
+      type: string
+    template: charts/ingress-controller/templates/gatewayproxy.yaml
+- it: template-context, createDefault=true
+  set:
+    ingress-controller.gatewayProxy.createDefault: true
+    ingress-controller.gatewayProxy.name: '{{ base .Template.Name | trimSuffix ".yaml" }}-config'
+    etcd.enabled: false
+    apisix.admin.credentials.admin: AdminKeyForGatewayProxyTests12345
+    ingress-controller.enabled: true
+    ingress-controller.gatewayProxy.provider.controlPlane.service.name: parent-gatewayproxy-test-apisix-admin
+    ingress-controller.gatewayProxy.provider.controlPlane.auth.adminKey.value: AdminKeyForGatewayProxyTests12345
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - hasDocuments:
+      count: 1
+    template: charts/ingress-controller/templates/gatewayproxy.yaml
+  - hasDocuments:
+      count: 0
+    template: ingress-controller-gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - isKind:
+      of: GatewayProxy
+    documentSelector:
+      path: kind
+      value: GatewayProxy
+  - isKind:
+      of: GatewayProxy
+    template: charts/ingress-controller/templates/gatewayproxy.yaml
+  - isType:
+      path: spec.parameters.name
+      type: string
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - matchRegex:
+      path: spec.parameters.name
+      pattern: ^(ingress-class|gatewayproxy)-config$
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - isType:
+      path: metadata.name
+      type: string
+    template: charts/ingress-controller/templates/gatewayproxy.yaml
+  - matchRegex:
+      path: metadata.name
+      pattern: ^(ingress-class|gatewayproxy)-config$
+    template: charts/ingress-controller/templates/gatewayproxy.yaml
+  - exists:
+      path: data.names
+      parse: json
+      innerPath: $[?(@.reference == @.actual)]
+    template: extra-list.yaml
+  values:
+  - gatewayproxy-name/consistency.yaml
+- it: random-template, createDefault=true
+  set:
+    ingress-controller.gatewayProxy.createDefault: true
+    ingress-controller.gatewayProxy.name: '{{ randAlphaNum 12 | lower }}'
+    etcd.enabled: false
+    apisix.admin.credentials.admin: AdminKeyForGatewayProxyTests12345
+    ingress-controller.enabled: true
+    ingress-controller.gatewayProxy.provider.controlPlane.service.name: parent-gatewayproxy-test-apisix-admin
+    ingress-controller.gatewayProxy.provider.controlPlane.auth.adminKey.value: AdminKeyForGatewayProxyTests12345
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - hasDocuments:
+      count: 1
+    template: charts/ingress-controller/templates/gatewayproxy.yaml
+  - hasDocuments:
+      count: 0
+    template: ingress-controller-gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - isKind:
+      of: GatewayProxy
+    documentSelector:
+      path: kind
+      value: GatewayProxy
+  - isKind:
+      of: GatewayProxy
+    template: charts/ingress-controller/templates/gatewayproxy.yaml
+  - isType:
+      path: spec.parameters.name
+      type: string
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - matchRegex:
+      path: spec.parameters.name
+      pattern: ^[a-z0-9]{12}$
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - isType:
+      path: metadata.name
+      type: string
+    template: charts/ingress-controller/templates/gatewayproxy.yaml
+  - matchRegex:
+      path: metadata.name
+      pattern: ^[a-z0-9]{12}$
+    template: charts/ingress-controller/templates/gatewayproxy.yaml
+  - exists:
+      path: data.names
+      parse: json
+      innerPath: $[?(@.reference == @.actual)]
+    template: extra-list.yaml
+  values:
+  - gatewayproxy-name/consistency.yaml
+- it: single-evaluation, createDefault=true
+  set:
+    ingress-controller.gatewayProxy.createDefault: true
+    ingress-controller.gatewayProxy.name: '{{ if .Values.gatewayProxy.unitTestEvaluated }}{{ fail "gatewayProxy.name
+      evaluated more than once" }}{{ end }}{{ $_ := set .Values.gatewayProxy "unitTestEvaluated" true }}gatewayproxy-once'
+    etcd.enabled: false
+    apisix.admin.credentials.admin: AdminKeyForGatewayProxyTests12345
+    ingress-controller.enabled: true
+    ingress-controller.gatewayProxy.provider.controlPlane.service.name: parent-gatewayproxy-test-apisix-admin
+    ingress-controller.gatewayProxy.provider.controlPlane.auth.adminKey.value: AdminKeyForGatewayProxyTests12345
+  asserts:
+  - hasDocuments:
+      count: 1
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - hasDocuments:
+      count: 1
+    template: charts/ingress-controller/templates/gatewayproxy.yaml
+  - hasDocuments:
+      count: 0
+    template: ingress-controller-gatewayproxy.yaml
+  - isKind:
+      of: IngressClass
+    documentSelector:
+      path: kind
+      value: IngressClass
+  - isKind:
+      of: IngressClass
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - isKind:
+      of: GatewayProxy
+    documentSelector:
+      path: kind
+      value: GatewayProxy
+  - isKind:
+      of: GatewayProxy
+    template: charts/ingress-controller/templates/gatewayproxy.yaml
+  - equal:
+      path: spec.parameters.name
+      value: gatewayproxy-once
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - isType:
+      path: spec.parameters.name
+      type: string
+    template: charts/ingress-controller/templates/ingress-class.yaml
+  - equal:
+      path: metadata.name
+      value: gatewayproxy-once
+    template: charts/ingress-controller/templates/gatewayproxy.yaml
+  - isType:
+      path: metadata.name
+      type: string
+    template: charts/ingress-controller/templates/gatewayproxy.yaml
