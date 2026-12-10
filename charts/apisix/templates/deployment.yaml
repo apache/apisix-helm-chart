@@ -81,7 +81,7 @@ spec:
           securityContext:
             {{- . | toYaml | nindent 12 }}
           {{- end }}
-          image: "{{ .Values.image.repository }}:{{ default .Chart.AppVersion .Values.image.tag }}"
+          image: "{{ include "apisix.imageRepository" (dict "repository" .Values.image.repository "context" $) }}:{{ default .Chart.AppVersion .Values.image.tag }}"
           {{- if eq .Values.apisix.deployment.mode "standalone" }}
           command: ["sh", "-c","ln -s /apisix-config/apisix.yaml /usr/local/apisix/conf/apisix.yaml && exec /docker-entrypoint.sh docker-start"]
           {{- end }}
@@ -283,7 +283,7 @@ spec:
       initContainers:
         {{- if .Values.etcd.enabled }}
         - name: wait-etcd
-          image: {{ .Values.initContainer.image }}:{{ .Values.initContainer.tag }}
+          image: {{ include "apisix.imageRepository" (dict "repository" .Values.initContainer.image "context" $) }}:{{ .Values.initContainer.tag }}
           {{- with .Values.initContainer.resources }}
           resources:
             {{- toYaml . | nindent 12 }}
