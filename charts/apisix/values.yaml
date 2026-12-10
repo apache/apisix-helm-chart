@@ -21,6 +21,8 @@ global:
   #   - other-registry-secrets
   # -- Global Docker registry secret names as an array
   imagePullSecrets: []
+  # -- Global image registry for repositories without a registry host
+  imageRegistry: ""
 
 image:
   # -- Apache APISIX image repository

@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: global image registry
+templates:
+  - "*.yaml"
+tests:
+  - it: keeps the default image when global.imageRegistry is empty
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: apache/apisix:3.21.0-ubuntu
+  - it: puts global.imageRegistry in front of repositories without a registry host
+    template: deployment.yaml
+    set:
+      global.imageRegistry: registry.example.com
+      initContainer.image: registry.example.com/busybox
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: registry.example.com/apache/apisix:3.21.0-ubuntu
+      - equal:
+          path: spec.template.spec.initContainers[0].image
+          value: registry.example.com/busybox:1.28
