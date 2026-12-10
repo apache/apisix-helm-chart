@@ -106,6 +106,29 @@ tests:
           path: spec.template.spec.containers[1].args
           value: ["{{ ... }}", "{{ .Values.keepThisLiteral }}"]
 
+  - it: renders templated container and host ports as integers and keeps string fields quoted
+    template: deployment.yaml
+    values: [extra-containers/ports.yaml]
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[1].ports[0]
+          value: {name: metrics, containerPort: 18080, hostPort: 18080}
+      - equal:
+          path: spec.template.spec.containers[1].env[0].value
+          value: "18080"
+      - equal:
+          path: spec.template.spec.containers[1].args
+          value: ["18080"]
+
+  - it: rejects a templated port that expands to text
+    template: deployment.yaml
+    values: [extra-containers/ports.yaml]
+    set:
+      sidecarPort: metrics
+    asserts:
+      - failedTemplate:
+          errorMessage: 'extraContainers/ports/containerPort must render to a decimal port number, got "1metrics"'
+
   - it: preserves apostrophes in templated environment variables and arguments
     template: deployment.yaml
     values: [extra-containers/message.yaml]

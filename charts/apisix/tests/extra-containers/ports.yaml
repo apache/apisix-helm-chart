@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+sidecarPort: 8080
+extraContainers:
+  - name: metrics
+    image: example.com/metrics:1
+    ports:
+      - name: metrics
+        containerPort: '1{{ .Values.sidecarPort }}'
+        hostPort: '{{ add 10000 .Values.sidecarPort }}'
+    env:
+      - name: METRICS_PORT
+        value: '1{{ .Values.sidecarPort }}'
+    args: ['1{{ .Values.sidecarPort }}']

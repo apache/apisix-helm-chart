@@ -512,7 +512,7 @@ GatewayProxy that does not exist.
 
 {{/* Expand extraContainers before toYaml chooses how to quote each string. */}}
 {{- define "apisix.extraContainers" -}}
-{{- $node := dict "root" . "value" .Values.extraContainers -}}
+{{- $node := dict "root" . "value" .Values.extraContainers "path" "" -}}
 {{- include "apisix.extraContainers.renderValue" $node -}}
 {{- toYaml $node.value -}}
 {{- end -}}
@@ -521,17 +521,30 @@ GatewayProxy that does not exist.
 {{- define "apisix.extraContainers.renderValue" -}}
 {{- $value := .value -}}
 {{- if and (typeIs "string" $value) (contains "{{" $value) -}}
-  {{- $_ := set . "value" (tpl $value .root) -}}
+  {{- $result := tpl $value .root -}}
+  {{- /* Kubernetes ContainerPort numbers are integers, even when tpl returns digits as text. */ -}}
+  {{- if has .path (list "/ports/containerPort" "/ports/hostPort") -}}
+    {{- $decimal := trim $result -}}
+    {{- if not (regexMatch "^[0-9]+$" $decimal) -}}
+      {{- fail (printf "extraContainers%s must render to a decimal port number, got %q" .path $result) -}}
+    {{- end -}}
+    {{- $result = atoi $decimal -}}
+  {{- end -}}
+  {{- $_ := set . "value" $result -}}
 {{- else if or (kindIs "map" $value) (kindIs "slice" $value) -}}
   {{- $isMap := kindIs "map" $value -}}
   {{- $rendered := ternary (dict) (list) $isMap -}}
   {{- range $key, $item := $value -}}
-    {{- $child := dict "root" $.root "value" $item -}}
-    {{- include "apisix.extraContainers.renderValue" $child -}}
+    {{- $path := $.path -}}
     {{- if $isMap -}}
       {{- if contains "{{" $key -}}
         {{- $key = tpl $key $.root -}}
       {{- end -}}
+      {{- $path = printf "%s/%s" $path $key -}}
+    {{- end -}}
+    {{- $child := dict "root" $.root "value" $item "path" $path -}}
+    {{- include "apisix.extraContainers.renderValue" $child -}}
+    {{- if $isMap -}}
       {{- $_ := set $rendered $key $child.value -}}
     {{- else -}}
       {{- $rendered = append $rendered $child.value -}}

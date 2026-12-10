@@ -132,6 +132,21 @@ class ExtraContainersTest(unittest.TestCase):
                     "args": ['echo "sidecars"\necho "1.2.3"\n'],
                 }])
 
+    def test_templated_port_types(self):
+        fixture = self.chart / "tests/extra-containers/ports.yaml"
+        values = yaml.safe_load(fixture.read_text(encoding="utf-8"))
+        for daemon_set in (False, True):
+            with self.subTest(daemon_set=daemon_set):
+                workload = yaml.safe_load(self.render(
+                    {**values, "useDaemonSet": daemon_set}, workload_only=True,
+                ))
+                sidecar = workload["spec"]["template"]["spec"]["containers"][1]
+                self.assertEqual(sidecar["ports"], [
+                    {"name": "metrics", "containerPort": 18080, "hostPort": 18080},
+                ])
+                self.assertEqual(sidecar["env"][0]["value"], "18080")
+                self.assertEqual(sidecar["args"], ["18080"])
+
     def test_escaped_expressions_with_the_real_helm_cli(self):
         fixture = self.chart / "tests/extra-containers/escaped.yaml"
         values = yaml.safe_load(fixture.read_text(encoding="utf-8"))
