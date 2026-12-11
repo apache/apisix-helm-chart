@@ -48,6 +48,8 @@ deployment:
   # -- Add annotations to Apache APISIX ingress controller resource
   annotations: {}
   podAnnotations: {}
+  # -- Additional labels with string values for ingress controller Pods. Keys already used by the selector are ignored.
+  podLabels: {}
   # -- Set the [priorityClassName](https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/#pod-priority) for the ingress controller pods
   priorityClassName: ""
   replicas: 1
@@ -75,9 +77,19 @@ deployment:
   adcContainer:
     image:
       repository: ghcr.io/api7/adc
-      tag: "0.27.1"
+      tag: "0.33.1"
     config:
       logLevel: "info"
+    # Probes against the adc status endpoint (/healthz/ready on port 3001).
+    # Only the timing fields are configurable.
+    livenessProbe:
+      initialDelaySeconds: 10
+      periodSeconds: 10
+      timeoutSeconds: 10
+    readinessProbe:
+      initialDelaySeconds: 5
+      periodSeconds: 5
+      timeoutSeconds: 10
 
 config:
   logLevel: "info"
@@ -218,8 +230,8 @@ apisix:
 serviceMonitor:
   # -- Enable or disable ServiceMonitor
   enabled: false
-  # -- @param serviceMonitor.namespace Namespace in which to create the ServiceMonitor
-  namespace: "monitoring"
+  # -- @param serviceMonitor.namespace Namespace in which to create the ServiceMonitor. Leave empty to use the release namespace.
+  namespace: ""
   # -- @param serviceMonitor.interval Interval at which metrics should be scraped
   interval: 15s
   # -- @param serviceMonitor.labels ServiceMonitor extra labels
