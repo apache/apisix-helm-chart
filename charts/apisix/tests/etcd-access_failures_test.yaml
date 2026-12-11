@@ -28,13 +28,12 @@ tests:
       - failedTemplate:
           errorPattern: but a label key has at most 63 characters
         template: validate.yaml
-  - it: long nameOverride fails with the supported shorter fullnameOverride advice
+  - it: long nameOverride fails and suggests a shorter nameOverride or fullnameOverride
     set:
       etcd.nameOverride: etcd-cccccccccccccccccccccccccccccccccccccccccccccccccccc
     asserts:
       - failedTemplate:
-          errorPattern: use a shorter release name or etcd\.fullnameOverride \(APISIX does not find etcd under an
-            etcd\.nameOverride\)
+          errorPattern: use a shorter release name, etcd\.nameOverride or etcd\.fullnameOverride
         template: validate.yaml
   - it: old reused values with no default job labels fail
     values:

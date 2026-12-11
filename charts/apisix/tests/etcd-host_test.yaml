@@ -1,0 +1,97 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: etcd host
+values:
+  - etcd-access/render-values.yaml
+release:
+  name: apisix
+  namespace: demo
+tests:
+  - it: default release points APISIX and wait-etcd at the etcd Service
+    asserts:
+      - equal:
+          path: metadata.name
+          value: apisix-etcd
+        template: charts/etcd/templates/svc.yaml
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: '"http://apisix-etcd\.demo\.svc\.cluster\.local:2379"'
+        documentSelector:
+          path: $[?(@.kind == "ConfigMap" && @.data["config.yaml"])]
+      - matchRegex:
+          path: spec.template.spec.initContainers[?(@.name == "wait-etcd")].command[2]
+          pattern: '^until nc -z apisix-etcd\.demo\.svc\.cluster\.local 2379;'
+        documentSelector:
+          path: $[?(@.kind == "Deployment")]
+  - it: nameOverride points APISIX and wait-etcd at the renamed Service
+    set:
+      etcd.nameOverride: store
+    asserts:
+      - equal:
+          path: metadata.name
+          value: apisix-store
+        template: charts/etcd/templates/svc.yaml
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: '"http://apisix-store\.demo\.svc\.cluster\.local:2379"'
+        documentSelector:
+          path: $[?(@.kind == "ConfigMap" && @.data["config.yaml"])]
+      - matchRegex:
+          path: spec.template.spec.initContainers[?(@.name == "wait-etcd")].command[2]
+          pattern: '^until nc -z apisix-store\.demo\.svc\.cluster\.local 2379;'
+        documentSelector:
+          path: $[?(@.kind == "Deployment")]
+  - it: release name containing etcd points at the Service without a second suffix
+    release:
+      name: demo-etcd
+      namespace: demo
+    asserts:
+      - equal:
+          path: metadata.name
+          value: demo-etcd
+        template: charts/etcd/templates/svc.yaml
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: '"http://demo-etcd\.demo\.svc\.cluster\.local:2379"'
+        documentSelector:
+          path: $[?(@.kind == "ConfigMap" && @.data["config.yaml"])]
+      - matchRegex:
+          path: spec.template.spec.initContainers[?(@.name == "wait-etcd")].command[2]
+          pattern: '^until nc -z demo-etcd\.demo\.svc\.cluster\.local 2379;'
+        documentSelector:
+          path: $[?(@.kind == "Deployment")]
+  - it: fullnameOverride points APISIX and wait-etcd at the short Service name
+    set:
+      etcd.fullnameOverride: kv
+    asserts:
+      - equal:
+          path: metadata.name
+          value: kv
+        template: charts/etcd/templates/svc.yaml
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: '"http://kv:2379"'
+        documentSelector:
+          path: $[?(@.kind == "ConfigMap" && @.data["config.yaml"])]
+      - matchRegex:
+          path: spec.template.spec.initContainers[?(@.name == "wait-etcd")].command[2]
+          pattern: '^until nc -z kv 2379;'
+        documentSelector:
+          path: $[?(@.kind == "Deployment")]
+  - it: namespaceOverride points APISIX and wait-etcd at the other namespace
+    set:
+      etcd.namespaceOverride: storage
+    asserts:
+      - equal:
+          path: metadata.name
+          value: apisix-etcd
+        template: charts/etcd/templates/svc.yaml
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: '"http://apisix-etcd\.storage\.svc\.cluster\.local:2379"'
+        documentSelector:
+          path: $[?(@.kind == "ConfigMap" && @.data["config.yaml"])]
+      - matchRegex:
+          path: spec.template.spec.initContainers[?(@.name == "wait-etcd")].command[2]
+          pattern: '^until nc -z apisix-etcd\.storage\.svc\.cluster\.local 2379;'
+        documentSelector:
+          path: $[?(@.kind == "Deployment")]
