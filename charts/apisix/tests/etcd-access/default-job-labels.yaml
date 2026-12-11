@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+# Inspect untouched default maps through the chart's existing extraDeploy extension.
+# tpl runs once: values produced by toJson retain the literal template key.
+extraDeploy:
+  - |
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: etcd-default-job-labels
+    data:
+      preUpgradeJob: {{ .Values.etcd.preUpgradeJob.podLabels | toJson | quote }}
+      disasterRecovery: {{ .Values.etcd.disasterRecovery.cronjob.podLabels | toJson | quote }}
+      defrag: {{ .Values.etcd.defrag.cronjob.podLabels | toJson | quote }}

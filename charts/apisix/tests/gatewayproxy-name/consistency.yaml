@@ -1,0 +1,18 @@
+# Compare the actual parent/child resource templates in one native assertion.
+# extraDeploy is a supported chart value; no production template is modified.
+extraDeploy:
+  - |
+    {{- $child := index .Subcharts "ingress-controller" -}}
+    {{- $class := include "apisix/charts/ingress-controller/templates/ingress-class.yaml" $child | fromYaml -}}
+    {{- $proxy := dict -}}
+    {{- if (index .Values "ingress-controller").gatewayProxy.createDefault -}}
+      {{- $proxy = include "apisix/charts/ingress-controller/templates/gatewayproxy.yaml" $child | fromYaml -}}
+    {{- else -}}
+      {{- $proxy = include "apisix/templates/ingress-controller-gatewayproxy.yaml" . | fromYaml -}}
+    {{- end -}}
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: gatewayproxy-name-consistency
+    data:
+      names: {{ dict "reference" $class.spec.parameters.name "actual" $proxy.metadata.name | toJson | quote }}

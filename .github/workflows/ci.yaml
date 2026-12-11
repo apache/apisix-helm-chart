@@ -31,7 +31,6 @@ jobs:
               --workdir /workdir/charts/apisix \
               quay.io/helmpack/chart-testing:v3.13.0 sh -c 'helm dependency update \
                && cd ../.. \
-               && python3 test/render/gatewayproxy-name.py \
                && helm repo add bitnami https://charts.bitnami.com/bitnami \
                && helm repo add apisix https://apache.github.io/apisix-helm-chart \
                && ct lint \
@@ -120,12 +119,6 @@ jobs:
           "$HELM" repo add apisix https://apache.github.io/apisix-helm-chart
           "$HELM" dependency build charts/apisix
 
-      - name: Render tests
-        run: test/render/admin-credentials.sh
-
-      - name: Render tests (etcd access)
-        run: test/render/etcd-access.sh
-
       - name: Create Kubernetes cluster
         uses: ./.github/actions/setup-kind
         with:
@@ -171,9 +164,6 @@ jobs:
           "$HELM" repo add apisix https://apache.github.io/apisix-helm-chart
           "$HELM" dependency build charts/apisix
 
-      - name: Render tests
-        run: test/render/data-encryption.sh
-
       - name: Create Kubernetes cluster
         uses: ./.github/actions/setup-kind
         with:
@@ -214,9 +204,6 @@ jobs:
         run: |
           "$HELM" dependency build charts/apisix-ingress-controller
 
-      - name: Render tests
-        run: test/render/webhook-cert-manager.sh
-
       - name: Create Kubernetes cluster
         uses: ./.github/actions/setup-kind
         with:
@@ -225,3 +212,44 @@ jobs:
 
       - name: End-to-end tests
         run: test/e2e/webhook-cert-manager.sh
+
+  unit-tests:
+    name: Chart template unit tests
+    runs-on: ubuntu-latest
+    steps:
+
+      - name: Checkout
+        uses: actions/checkout@v2
+
+      - name: Install Helm v3.22.1
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/helm.tar.gz" https://get.helm.sh/helm-v3.22.1-linux-amd64.tar.gz
+          echo "896cf63684a42a723d61c980369d6e588330927deb13676ca0d85006dd6da0ea  $RUNNER_TEMP/helm.tar.gz" | sha256sum -c
+          mkdir -p "$RUNNER_TEMP/helm"
+          tar -xzf "$RUNNER_TEMP/helm.tar.gz" -C "$RUNNER_TEMP/helm"
+          echo "$RUNNER_TEMP/helm/linux-amd64" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/helm/linux-amd64/helm" version --short
+
+      - name: Install helm-unittest v1.3.0
+        run: helm plugin install https://github.com/helm-unittest/helm-unittest.git --version v1.3.0
+
+      - name: Build chart dependencies
+        run: |
+          helm repo add bitnami https://charts.bitnami.com/bitnami
+          helm repo add apisix https://apache.github.io/apisix-helm-chart
+          helm dependency build charts/apisix
+
+      - name: Run unit tests
+        run: |
+          helm unittest charts/apisix --file "tests/**/*_test.yaml"
+          helm unittest charts/apisix-ingress-controller --file "tests/**/*_test.yaml"
+
+      - name: Run old reused values unit tests
+        run: |
+          legacy_chart="$RUNNER_TEMP/apisix-old-values"
+          legacy_suite="tests/etcd-access_old-values.yaml"
+          python3 -m venv "$RUNNER_TEMP/old-values-python"
+          "$RUNNER_TEMP/old-values-python/bin/python" -m pip install PyYAML==6.0.4
+          "$RUNNER_TEMP/old-values-python/bin/python" test/prepare-old-values-chart.py "$legacy_chart"
+          test -s "$legacy_chart/$legacy_suite"
+          helm unittest "$legacy_chart" --file "$legacy_suite"

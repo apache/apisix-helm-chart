@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: data encryption warnings in NOTES
+# Render the complete chart; scope assertions without excluding other templates.
+release:
+  name: apisix
+  namespace: demo
+tests:
+  - it: warns that the default built-in keyring is public
+    asserts:
+      - matchRegexRaw:
+          pattern: 'WARNING: APISIX encrypts SSL private keys and sensitive plugin fields'
+        template: NOTES.txt
+
+  - it: does not warn when a custom inline keyring is supplied
+    set:
+      apisix.dataEncryption.keyring:
+        - AbCdEfGhIjKlMnOp
+    asserts:
+      - matchRegexRaw:
+          pattern: '\S'
+        template: NOTES.txt
+      - notMatchRegexRaw:
+          pattern: 'WARNING: APISIX encrypts SSL private keys and sensitive plugin fields'
+        template: NOTES.txt
+
+  - it: still warns about SSL private keys when plugin field encryption is disabled
+    set:
+      apisix.dataEncryption.enableEncryptFields: false
+    asserts:
+      - matchRegexRaw:
+          pattern: 'WARNING: APISIX encrypts SSL private keys and sensitive plugin fields'
+        template: NOTES.txt
+
+  - it: does not warn when a Secret supplies the keyring
+    set:
+      apisix.dataEncryption.secretName: apisix-keyring
+    asserts:
+      - matchRegexRaw:
+          pattern: '\S'
+        template: NOTES.txt
+      - notMatchRegexRaw:
+          pattern: 'WARNING: APISIX encrypts SSL private keys and sensitive plugin fields'
+        template: NOTES.txt
+
+  - it: does not warn for file-based standalone mode
+    set:
+      apisix.deployment.mode: standalone
+    asserts:
+      - matchRegexRaw:
+          pattern: '\S'
+        template: NOTES.txt
+      - notMatchRegexRaw:
+          pattern: 'WARNING: APISIX encrypts SSL private keys and sensitive plugin fields'
+        template: NOTES.txt
+
+  - it: does not warn for API-driven standalone mode without etcd
+    set:
+      apisix.deployment.role_traditional.config_provider: yaml
+      etcd.enabled: false
+    asserts:
+      - matchRegexRaw:
+          pattern: '\S'
+        template: NOTES.txt
+      - notMatchRegexRaw:
+          pattern: 'WARNING: APISIX encrypts SSL private keys and sensitive plugin fields'
+        template: NOTES.txt
+
+  - it: lets fullCustomConfig decide the encryption configuration
+    set:
+      apisix.fullCustomConfig.enabled: true
+    asserts:
+      - matchRegexRaw:
+          pattern: '\S'
+        template: NOTES.txt
+      - notMatchRegexRaw:
+          pattern: 'WARNING: APISIX encrypts SSL private keys and sensitive plugin fields'
+        template: NOTES.txt
+
+  - it: warns for a decoupled data plane that decrypts with the same keyring
+    set:
+      apisix.deployment.mode: decoupled
+      apisix.deployment.role: data_plane
+    asserts:
+      - matchRegexRaw:
+          pattern: 'WARNING: APISIX encrypts SSL private keys and sensitive plugin fields'
+        template: NOTES.txt
+
+  - it: warns for a decoupled control plane
+    set:
+      apisix.deployment.mode: decoupled
+      apisix.deployment.role: control_plane
+    asserts:
+      - matchRegexRaw:
+          pattern: 'WARNING: APISIX encrypts SSL private keys and sensitive plugin fields'
+        template: NOTES.txt
+
+  - it: explains that the old apisix.data_encryption value is not read
+    set:
+      apisix.data_encryption:
+        keyring:
+          - AbCdEfGhIjKlMnOp
+    asserts:
+      - matchRegexRaw:
+          pattern: 'apisix\.data_encryption is not read by this chart'
+        template: NOTES.txt
