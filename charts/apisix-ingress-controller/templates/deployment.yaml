@@ -87,6 +87,9 @@ spec:
           mountPath: /certs
           readOnly: true
         {{- end }}
+        {{- with .Values.deployment.extraVolumeMounts }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
         livenessProbe:
           httpGet:
             path: /healthz
@@ -141,6 +144,9 @@ spec:
         volumeMounts:
           - name: socket-volume
             mountPath: /sockets
+          {{- with .Values.deployment.adcContainer.extraVolumeMounts }}
+          {{- toYaml . | nindent 10 }}
+          {{- end }}
         resources:
           {{- toYaml .Values.deployment.resources | nindent 10 }}
         securityContext:
@@ -171,6 +177,9 @@ spec:
       - name: webhook-certs
         secret:
           secretName: {{ include "apisix-ingress-controller-manager.webhook.secretName" . }}
+      {{- end }}
+      {{- with .Values.deployment.extraVolumes }}
+      {{- toYaml . | nindent 6 }}
       {{- end }}
       securityContext:
         {{- toYaml .Values.deployment.podSecurityContext | nindent 8 }}
