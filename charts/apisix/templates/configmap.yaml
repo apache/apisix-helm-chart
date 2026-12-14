@@ -17,6 +17,7 @@
 {{- $encryption := mergeOverwrite (dict "enableEncryptFields" true "secretKeys" (list "key1")) (.Values.apisix.dataEncryption | default dict) }}
 {{- include "apisix.dataEncryption.validate" . }}
 {{- include "apisix.admin.credentials.validate" . }}
+{{- include "apisix.admin.tls.validate" . }}
 {{- include "apisix.ingressController.validate" . }}
 apiVersion: v1
 kind: ConfigMap
@@ -411,7 +412,7 @@ data:
           ip: {{ .Values.apisix.admin.ip | quote }}
           port: {{ .Values.apisix.admin.port }}
         {{- end }}
-        {{- if .Values.apisix.admin.tls.enabled }}
+        {{- if include "apisix.admin.tls.active" . }}
         https_admin: true
         admin_api_mtls:
           admin_ssl_cert: "/admin-ssl/{{ .Values.apisix.admin.tls.certFilename }}"

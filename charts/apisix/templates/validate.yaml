@@ -18,4 +18,3 @@ limitations under the License.
      so these checks run before the other templates of this chart, which fail
      with less helpful errors on the values of chart versions before 2.16 */}}
 {{- include "apisix.etcd.validate" . }}
-{{- include "apisix.admin.tls.validate" . }}

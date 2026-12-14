@@ -33,7 +33,7 @@ spec:
   provider:
     type: ControlPlane
     controlPlane:
-      {{- if .Values.apisix.admin.tls.enabled }}
+      {{- if include "apisix.admin.tls.active" . }}
       endpoints:
         - {{ printf "https://%s-admin.%s.svc:%v" (include "apisix.fullname" .) .Release.Namespace .Values.apisix.admin.servicePort | quote }}
       {{- else }}

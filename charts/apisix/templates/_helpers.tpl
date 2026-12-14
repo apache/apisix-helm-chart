@@ -484,6 +484,17 @@ GatewayProxy that does not exist.
 {{- if not $hasAdminApi -}}
 {{- fail (printf "\nINGRESS CONTROLLER ERROR: the GatewayProxy that ingress-controller.gatewayProxy.createDefault creates targets %s, the Admin API Service of this release, but this release has no Admin API.\nPoint it at your control plane with ingress-controller.gatewayProxy.provider.controlPlane.endpoints or service.name, or remove createDefault." $localService) -}}
 {{- end -}}
+{{- if include "apisix.admin.tls.active" . -}}
+{{- $https := false -}}
+{{- range $endpoint := $cp.endpoints -}}
+{{- if hasPrefix "https://" (lower (toString $endpoint | trim)) -}}
+{{- $https = true -}}
+{{- end -}}
+{{- end -}}
+{{- if not $https -}}
+{{- fail (printf "\nINGRESS CONTROLLER ERROR: apisix.admin.tls.enabled is true, but the GatewayProxy that ingress-controller.gatewayProxy.createDefault creates would reach %s over plain HTTP.\nRemove createDefault to let the apisix chart point the controller at https://, or set ingress-controller.gatewayProxy.provider.controlPlane.endpoints to an https:// URL." $localService) -}}
+{{- end -}}
+{{- end -}}
 {{- if include "apisix.admin.credentials.enabled" . -}}
 {{- /* with fullCustomConfig the chart cannot see the key APISIX uses */ -}}
 {{- $source := include "apisix.admin.credentials.source" (dict "role" "admin" "context" .) -}}
@@ -585,6 +596,15 @@ may follow it, so that data encrypted with them can still be decrypted.
 {{- end -}}
 {{- if and $encryption.keyring (has (first $encryption.keyring) (include "apisix.dataEncryption.publicKeys" . | fromJsonArray)) -}}
 {{- fail "apisix.dataEncryption.keyring: the first key, which APISIX encrypts with, is one of the built-in keys of APISIX. They are public and do not protect the data. Put a new key first; you can keep the built-in keys after it to decrypt the data stored so far" -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Return true when this release serves the Admin API over HTTPS, otherwise an empty string.
+*/}}
+{{- define "apisix.admin.tls.active" -}}
+{{- if and .Values.apisix.admin.tls.enabled .Values.apisix.admin.enabled (ne (include "apisix.deployment.role" .) "data_plane") -}}
+true
 {{- end -}}
 {{- end -}}
 

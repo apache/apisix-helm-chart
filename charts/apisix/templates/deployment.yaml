@@ -250,7 +250,7 @@ spec:
             - mountPath: /etcd-ssl
               name: etcd-ssl
           {{- end }}
-          {{- if .Values.apisix.admin.tls.enabled }}
+          {{- if include "apisix.admin.tls.active" . }}
             - mountPath: /admin-ssl
               name: admin-ssl
           {{- end }}
@@ -324,7 +324,7 @@ spec:
             secretName: {{ .Values.etcd.auth.tls.existingSecret | quote }}
           name: etcd-ssl
         {{- end }}
-        {{- if .Values.apisix.admin.tls.enabled }}
+        {{- if include "apisix.admin.tls.active" . }}
         - secret:
             secretName: {{ .Values.apisix.admin.tls.existingSecret | quote }}
           name: admin-ssl

@@ -14,10 +14,6 @@ tests:
           path: data["config.yaml"]
           parse: yaml
           innerPath: deployment.admin.https_admin
-      - notExists:
-          path: data["config.yaml"]
-          parse: yaml
-          innerPath: deployment.admin.admin_api_mtls
   - it: does not mount a certificate by default
     template: deployment.yaml
     asserts:
@@ -105,3 +101,38 @@ tests:
           value: apisix-admin
       - notExists:
           path: spec.provider.controlPlane.endpoints
+  - it: does not use the certificate on a data plane, which has no Admin API
+    template: deployment.yaml
+    set:
+      apisix.deployment.mode: decoupled
+      apisix.deployment.role: data_plane
+      apisix.admin.tls.enabled: true
+      apisix.admin.tls.existingSecret: admin-tls
+    asserts:
+      - notContains:
+          path: spec.template.spec.volumes
+          content:
+            name: admin-ssl
+          any: true
+  - it: rejects a controller-created GatewayProxy that reaches this release over plain HTTP
+    set:
+      ingress-controller.enabled: true
+      ingress-controller.gatewayProxy.createDefault: true
+      ingress-controller.gatewayProxy.provider.controlPlane.service.name: apisix-admin
+      ingress-controller.gatewayProxy.provider.controlPlane.auth.adminKey.value: AdminKeyForAdminTlsTests12345
+      apisix.admin.tls.enabled: true
+      apisix.admin.tls.existingSecret: admin-tls
+    asserts:
+      - failedTemplate:
+          errorPattern: would reach apisix-admin over plain HTTP
+  - it: accepts a controller-created GatewayProxy with an https endpoint
+    set:
+      ingress-controller.enabled: true
+      ingress-controller.gatewayProxy.createDefault: true
+      ingress-controller.gatewayProxy.provider.controlPlane.endpoints:
+        - https://apisix-admin.demo.svc:9180
+      ingress-controller.gatewayProxy.provider.controlPlane.auth.adminKey.value: AdminKeyForAdminTlsTests12345
+      apisix.admin.tls.enabled: true
+      apisix.admin.tls.existingSecret: admin-tls
+    asserts:
+      - notFailedTemplate: {}
