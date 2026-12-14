@@ -18,3 +18,6 @@ limitations under the License.
      so these checks run before the other templates of this chart, which fail
      with less helpful errors on the values of chart versions before 2.16 */}}
 {{- include "apisix.etcd.validate" . }}
+{{- if and .Values.apisix.admin.tls.enabled (not .Values.apisix.admin.tls.existingSecret) }}
+{{- fail "apisix.admin.tls.existingSecret is required when apisix.admin.tls.enabled is true" }}
+{{- end }}

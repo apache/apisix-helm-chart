@@ -411,6 +411,12 @@ data:
           ip: {{ .Values.apisix.admin.ip | quote }}
           port: {{ .Values.apisix.admin.port }}
         {{- end }}
+        {{- if .Values.apisix.admin.tls.enabled }}
+        https_admin: true
+        admin_api_mtls:
+          admin_ssl_cert: "/admin-ssl/{{ .Values.apisix.admin.tls.certFilename }}"
+          admin_ssl_cert_key: "/admin-ssl/{{ .Values.apisix.admin.tls.certKeyFilename }}"
+        {{- end }}
         # Admin API keys. Keys that are not set in apisix.admin.credentials come from
         # a Secret through the APISIX_ADMIN_KEY / APISIX_VIEWER_KEY environment variables.
         admin_key:

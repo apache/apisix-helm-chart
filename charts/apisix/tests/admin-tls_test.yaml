@@ -1,0 +1,108 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: Admin API TLS
+release:
+  name: apisix
+  namespace: demo
+set:
+  etcd.enabled: false
+  apisix.admin.credentials.admin: AdminKeyForAdminTlsTests12345
+tests:
+  - it: serves the Admin API over plain HTTP by default
+    template: configmap.yaml
+    asserts:
+      - notExists:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: deployment.admin.https_admin
+      - notExists:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: deployment.admin.admin_api_mtls
+  - it: does not mount a certificate by default
+    template: deployment.yaml
+    asserts:
+      - notContains:
+          path: spec.template.spec.volumes
+          content:
+            name: admin-ssl
+          any: true
+  - it: enables HTTPS with the certificate from existingSecret
+    template: configmap.yaml
+    set:
+      apisix.admin.tls.enabled: true
+      apisix.admin.tls.existingSecret: admin-tls
+    asserts:
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: deployment.admin.https_admin
+          value: true
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: deployment.admin.admin_api_mtls
+          value:
+            admin_ssl_cert: /admin-ssl/tls.crt
+            admin_ssl_cert_key: /admin-ssl/tls.key
+  - it: uses custom certificate filenames
+    template: configmap.yaml
+    set:
+      apisix.admin.tls.enabled: true
+      apisix.admin.tls.existingSecret: admin-tls
+      apisix.admin.tls.certFilename: server.pem
+      apisix.admin.tls.certKeyFilename: server-key.pem
+    asserts:
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: deployment.admin.admin_api_mtls
+          value:
+            admin_ssl_cert: /admin-ssl/server.pem
+            admin_ssl_cert_key: /admin-ssl/server-key.pem
+  - it: mounts the certificate Secret read-only
+    template: deployment.yaml
+    set:
+      apisix.admin.tls.enabled: true
+      apisix.admin.tls.existingSecret: admin-tls
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: admin-ssl
+            secret:
+              secretName: admin-tls
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: admin-ssl
+            mountPath: /admin-ssl
+            readOnly: true
+  - it: requires existingSecret when TLS is enabled
+    set:
+      apisix.admin.tls.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: apisix.admin.tls.existingSecret is required when apisix.admin.tls.enabled is true
+  - it: points the bundled ingress controller at the HTTPS endpoint
+    template: ingress-controller-gatewayproxy.yaml
+    set:
+      ingress-controller.enabled: true
+      apisix.admin.tls.enabled: true
+      apisix.admin.tls.existingSecret: admin-tls
+    asserts:
+      - equal:
+          path: spec.provider.controlPlane.endpoints
+          value:
+            - https://apisix-admin.demo.svc:9180
+      - notExists:
+          path: spec.provider.controlPlane.service
+  - it: keeps the service reference for the bundled ingress controller by default
+    template: ingress-controller-gatewayproxy.yaml
+    set:
+      ingress-controller.enabled: true
+    asserts:
+      - equal:
+          path: spec.provider.controlPlane.service.name
+          value: apisix-admin
+      - notExists:
+          path: spec.provider.controlPlane.endpoints
