@@ -587,3 +587,12 @@ may follow it, so that data encrypted with them can still be decrypted.
 {{- fail "apisix.dataEncryption.keyring: the first key, which APISIX encrypts with, is one of the built-in keys of APISIX. They are public and do not protect the data. Put a new key first; you can keep the built-in keys after it to decrypt the data stored so far" -}}
 {{- end -}}
 {{- end -}}
+
+{{/*
+Validate the Admin API TLS settings.
+*/}}
+{{- define "apisix.admin.tls.validate" -}}
+{{- if and .Values.apisix.admin.tls.enabled (not .Values.apisix.admin.tls.existingSecret) -}}
+{{- fail "apisix.admin.tls.existingSecret is required when apisix.admin.tls.enabled is true" -}}
+{{- end -}}
+{{- end -}}

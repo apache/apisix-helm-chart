@@ -253,7 +253,6 @@ spec:
           {{- if .Values.apisix.admin.tls.enabled }}
             - mountPath: /admin-ssl
               name: admin-ssl
-              readOnly: true
           {{- end }}
           {{- if .Values.apisix.customPlugins.enabled }}
           {{- range $plugin := .Values.apisix.customPlugins.plugins }}

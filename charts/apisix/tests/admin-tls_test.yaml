@@ -59,7 +59,7 @@ tests:
           value:
             admin_ssl_cert: /admin-ssl/server.pem
             admin_ssl_cert_key: /admin-ssl/server-key.pem
-  - it: mounts the certificate Secret read-only
+  - it: mounts the certificate Secret
     template: deployment.yaml
     set:
       apisix.admin.tls.enabled: true
@@ -76,7 +76,6 @@ tests:
           content:
             name: admin-ssl
             mountPath: /admin-ssl
-            readOnly: true
   - it: requires existingSecret when TLS is enabled
     set:
       apisix.admin.tls.enabled: true
