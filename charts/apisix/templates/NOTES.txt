@@ -28,7 +28,7 @@ Control plane only: this release has no gateway Service.
   {{- range $key, $value := $selectorLabels -}}
   {{- $selectorParts = append $selectorParts (printf "%s=%v" $key $value) -}}
   {{- end -}}
-  {{- $podSelector := join "," $selectorParts -}}
+  {{- $podSelector := join "," $selectorParts }}
   export POD_NAME=$(kubectl get pods --namespace {{ .Release.Namespace }} -l "{{ $podSelector }}" -o jsonpath="{.items[0].metadata.name}")
   echo "Visit http://127.0.0.1:8080 to use your application"
   kubectl --namespace {{ .Release.Namespace }} port-forward $POD_NAME 8080:80
