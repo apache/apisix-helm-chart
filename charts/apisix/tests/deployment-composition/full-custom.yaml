@@ -9,15 +9,15 @@ apisix:
     config:
       deployment:
         role: traditional
+        admin:
+          admin_key:
+            - name: admin
+              key: '${{ "{{" }}APISIX_ADMIN_KEY{{ "}}" }}'
+              role: admin
       apisix:
         node_listen:
           - 9080
         enable_admin: true
-        admin:
-          admin_key:
-            - name: admin
-              key: FullCustomKey123
-              role: admin
   admin:
     credentials:
       secretName: existing-admin-credentials

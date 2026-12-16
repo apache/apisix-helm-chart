@@ -31,9 +31,8 @@ plain upgrade to preserve an unrecorded topology choice.
 
 The `decoupled` mode supports both the existing single-role deployment and an
 explicitly composed control-plane and data-plane deployment in one release.
-Switching an existing release between `traditional` and `decoupled` changes the
-workloads, selectors and component Service names. This
-can change in-cluster DNS names and can create new Services with new ClusterIP,
+Enabling composition on an existing release changes its workloads, selectors,
+and component Service names. This can change in-cluster DNS names and can create new Services with new ClusterIP,
 NodePort or LoadBalancer allocations. Clients, Ingress backends, Gateway API
 references and monitoring integrations that use Service names must be updated.
 Helm can update the Gateway selector before the new data-plane Pods are Ready,
@@ -53,11 +52,11 @@ apisix:
 ```
 
 Existing releases with `mode: decoupled` and an explicit `role` keep their
-single Deployment and Service identities until `composition.enabled` is set.
+workload and Service identities until `composition.enabled` is set to `true`.
 The composed release uses `<fullname>-control-plane` and `<fullname>-data-plane`
-workloads. Its Admin Service and generated credentials Secret are owned by the
-control plane, while the Gateway and Metrics Services are owned by the data
-plane. Missing plane maps from older saved values use the chart defaults, so an
+workloads. The Admin Service selects the control plane, and the Gateway and
+Metrics Services select the data plane. The generated Admin credentials Secret
+keeps its release-level name. Missing plane maps from older saved values use the chart defaults, so an
 upgrade with `--reuse-values` does not fail because the new maps are absent.
 
 For an intentional migration to `decoupled`, preserve the existing Gateway
@@ -69,6 +68,8 @@ the existing Service:
 apisix:
   deployment:
     mode: decoupled
+    composition:
+      enabled: true
 service:
   type: LoadBalancer
   gateway:
@@ -96,11 +97,12 @@ Admin Service is rendered only for the control plane. The Control listener still
 requires `control.enabled=true` and an appropriate `control.service.ip` if
 accessed outside the Pod.
 
-Disable either plane with `controlPlane.enabled` or `dataPlane.enabled`. Both
-cannot be disabled. Decoupled mode currently rejects DaemonSet, host networking,
-host ports and full custom configuration. Bundled Controller integration is
-configured separately; this option alone does not discover another release's
-Admin endpoint.
+Disable either plane with `controlPlane.enabled` or `dataPlane.enabled`. Keep
+at least one plane enabled. Composition requires deployments without host
+networking, host ports or `fullCustomConfig`. When enabled alongside the
+control plane, the bundled ingress controller uses the release's Admin Service.
+A data-plane-only release needs an explicit controller configuration if its
+controller should use an external Admin endpoint.
 
 ## Prerequisites
 
@@ -738,8 +740,8 @@ keyring.
 | apisix.dataEncryption.secretName | string | `""` | Name of an existing Secret that holds the keyring. Use it instead of `keyring` |
 | apisix.deleteURITailSlash | bool | `false` | Delete the '/' at the end of the URI |
 | apisix.deployment.composition | object | `{"enabled":false}` | Explicitly compose control-plane and data-plane workloads. Existing decoupled releases with an explicit role remain single-role deployments until this is enabled. |
-| apisix.deployment.controlPlane | object | `{"autoscaling":{},"enabled":true,"podDisruptionBudget":{},"replicaCount":1}` | Deploy the APISIX control plane component when mode is decoupled. |
-| apisix.deployment.dataPlane | object | `{"autoscaling":{},"enabled":true,"podDisruptionBudget":{},"replicaCount":2}` | Deploy the APISIX data plane component when mode is decoupled. |
+| apisix.deployment.controlPlane | object | `{"autoscaling":{},"enabled":true,"podDisruptionBudget":{},"replicaCount":1}` | Settings for the control plane when composition is enabled. |
+| apisix.deployment.dataPlane | object | `{"autoscaling":{},"enabled":true,"podDisruptionBudget":{},"replicaCount":2}` | Settings for the data plane when composition is enabled. |
 | apisix.deployment.mode | string | `"traditional"` | Apache APISIX deployment mode Optional: traditional, decoupled, standalone standalone is file-driven standalone: rules are read from the mounted apisix.yaml, and the default traditional role is rendered as data_plane. For API-driven standalone, keep mode traditional and set role_traditional.config_provider to yaml.  ref: https://apisix.apache.org/docs/apisix/deployment-modes/ |
 | apisix.deployment.role | string | `"traditional"` | Deployment role Optional: traditional, data_plane, control_plane  ref: https://apisix.apache.org/docs/apisix/deployment-modes/ |
 | apisix.deployment.role_traditional.config_provider | string | `"etcd"` | Config provider for the traditional role. enum: etcd, yaml |

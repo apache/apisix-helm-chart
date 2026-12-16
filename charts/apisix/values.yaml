@@ -526,14 +526,14 @@ apisix:
       # -- Config provider for the traditional role. enum: etcd, yaml
       config_provider: "etcd"
 
-    # -- Deploy the APISIX control plane component when mode is decoupled.
+    # -- Settings for the control plane when composition is enabled.
     controlPlane:
       enabled: true
       replicaCount: 1
       autoscaling: {}
       podDisruptionBudget: {}
 
-    # -- Deploy the APISIX data plane component when mode is decoupled.
+    # -- Settings for the data plane when composition is enabled.
     dataPlane:
       enabled: true
       replicaCount: 2

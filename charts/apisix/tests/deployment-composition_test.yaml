@@ -89,6 +89,19 @@ tests:
           value: apisix-admin-credentials
         template: templates/admin-credentials-secret.yaml
       - equal:
+          path: spec.template.spec.containers[0].env[?(@.name == "APISIX_ADMIN_KEY")].valueFrom.secretKeyRef.name
+          value: apisix-admin-credentials
+        template: templates/deployment.yaml
+        documentSelector:
+          path: metadata.name
+          value: apisix-control-plane
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name == "APISIX_ADMIN_KEY" || @.name == "APISIX_VIEWER_KEY")]
+        template: templates/deployment.yaml
+        documentSelector:
+          path: metadata.name
+          value: apisix-data-plane
+      - equal:
           path: metadata.name
           value: apisix-control-plane-admin
         template: templates/service-admin.yaml
@@ -237,6 +250,12 @@ tests:
     values:
       - deployment-composition/full-custom.yaml
     asserts:
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: deployment.admin.admin_key[0].key
+          value: '${{APISIX_ADMIN_KEY}}'
+        template: templates/configmap.yaml
       - contains:
           path: spec.template.spec.containers[?(@.name == "apisix")].env
           content:
@@ -260,12 +279,21 @@ tests:
     set:
       etcd.auth.token.enabled: false
       apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
       service.gateway.name: '{{ .Release.Name }}-gateway-public'
+      ingress.enabled: true
+      ingress.hosts:
+        - host: gateway.test
+          paths: ['/']
     asserts:
       - equal:
           path: metadata.name
           value: apisix-gateway-public
         template: templates/service-gateway.yaml
+      - equal:
+          path: spec.rules[0].http.paths[0].backend.service.name
+          value: apisix-gateway-public
+        template: templates/ingress.yaml
 
   - it: keeps a legacy data plane single-role deployment
     set:
@@ -281,22 +309,56 @@ tests:
           value: apisix-gateway
         template: templates/service-gateway.yaml
 
-  - it: targets the composed data plane from ServiceMonitor
+  - it: keeps the existing ServiceMonitor identity when the data plane is enabled
     set:
-      etcd.auth.token.enabled: false
       apisix.deployment.mode: decoupled
       apisix.deployment.composition.enabled: true
       apisix.prometheus.enabled: true
       metrics.serviceMonitor.enabled: true
     asserts:
-      - hasDocuments:
-          count: 1
-        template: templates/service-monitor.yaml
       - equal:
           path: metadata.name
-          value: apisix-data-plane
+          value: apisix
         template: templates/service-monitor.yaml
       - equal:
           path: spec.selector.matchLabels["app.kubernetes.io/component"]
           value: data-plane
         template: templates/service-monitor.yaml
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/service"]
+          value: apisix-prometheus-metrics
+        template: templates/service-monitor.yaml
+      - equal:
+          path: metadata.labels["app.kubernetes.io/service"]
+          value: apisix-prometheus-metrics
+        template: templates/service-metrics.yaml
+
+  - it: skips ServiceMonitor when only a composed control plane is deployed
+    set:
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+      apisix.deployment.dataPlane.enabled: false
+      apisix.prometheus.enabled: true
+      metrics.serviceMonitor.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: templates/service-monitor.yaml
+      - hasDocuments:
+          count: 0
+        template: templates/service-metrics.yaml
+
+  - it: points the bundled controller to the composed Admin Service and shared Secret
+    set:
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+      ingress-controller.enabled: true
+    asserts:
+      - equal:
+          path: spec.provider.controlPlane.service.name
+          value: apisix-control-plane-admin
+        template: templates/ingress-controller-gatewayproxy.yaml
+      - equal:
+          path: spec.provider.controlPlane.auth.adminKey.valueFrom.secretKeyRef.name
+          value: apisix-admin-credentials
+        template: templates/ingress-controller-gatewayproxy.yaml
