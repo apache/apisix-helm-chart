@@ -73,6 +73,11 @@ spec:
         - name: ADC_SERVER_URL
           value: "unix:/sockets/adc.sock"
         {{- with .Values.deployment.extraEnvVars }}
+        {{- range . }}
+        {{- if has .name (list "POD_NAMESPACE" "POD_NAME" "ADC_SERVER_URL") }}
+        {{- fail (printf "deployment.extraEnvVars cannot set %s, the chart sets it for the controller" .name) }}
+        {{- end }}
+        {{- end }}
         {{- tpl (toYaml .) $ | nindent 8 }}
         {{- end }}
         {{- with .Values.deployment.extraEnvFrom }}
