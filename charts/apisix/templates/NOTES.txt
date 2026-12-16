@@ -2,7 +2,8 @@
 {{- if include "apisix.deployment.composed" . -}}
 {{- $ctx = merge (dict "componentName" "data-plane") (deepCopy (omit . "Subcharts")) -}}
 {{- end -}}
-{{- if and (include "apisix.deployment.composed" .) (not .Values.apisix.deployment.dataPlane.enabled) }}
+{{- $dataPlane := include "apisix.deployment.planeConfig" (dict "context" . "name" "dataPlane") | fromYaml -}}
+{{- if and (include "apisix.deployment.composed" .) (not $dataPlane.enabled) }}
 Control plane only: this release has no gateway Service.
 {{- else }}
 1. Get the application URL by running these commands:

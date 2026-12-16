@@ -62,7 +62,7 @@ data:
         {{- end }}
       {{- end }}
       enable_heartbeat: true
-      enable_admin: {{ .Values.apisix.admin.enabled }}
+      enable_admin: {{ and .Values.apisix.admin.enabled (ne .componentRole "data_plane") }}
       enable_admin_cors: {{ .Values.apisix.admin.cors }}
       enable_debug: false
       {{- if or .Values.apisix.customPlugins.enabled .Values.apisix.luaModuleHook.enabled }}
@@ -221,7 +221,7 @@ data:
         {{- if and .Values.apisix.ssl.enabled .Values.apisix.ssl.fallbackSNI }}
         fallback_sni: {{ .Values.apisix.ssl.fallbackSNI | quote }}
         {{- end }}
-      {{- $useTraditionalYaml := and (eq (include "apisix.deployment.role" $) "traditional") (eq .Values.apisix.deployment.role_traditional.config_provider "yaml") }}
+      {{- $useTraditionalYaml := and (eq (include "apisix.deployment.role" $) "traditional") (eq (include "apisix.deployment.configProvider" $) "yaml") }}
       {{- if $useTraditionalYaml }}
       status:
         ip: {{ default "127.0.0.1" .Values.apisix.status.ip | quote }}
@@ -394,7 +394,7 @@ data:
 
       {{- if eq (include "apisix.deployment.role" $) "traditional" }}
       role_traditional:
-        config_provider: {{ default "etcd" .Values.apisix.deployment.role_traditional.config_provider }}
+        config_provider: {{ include "apisix.deployment.configProvider" $ }}
       {{- end }}
 
       {{- if eq (include "apisix.deployment.role" $) "control_plane" }}

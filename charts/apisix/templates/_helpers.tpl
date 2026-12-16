@@ -31,9 +31,14 @@ If release name contains chart name it will be used as a full name.
 
 {{- define "apisix.suffixedName" -}}
 {{- $suffix := .suffix -}}
-{{- $name := include "apisix.fullname" .context -}}
+{{- $context := .context -}}
+{{- $name := include "apisix.fullname" $context -}}
+{{- if $context.componentName -}}
 {{- $limit := sub 62 (len $suffix) | int -}}
 {{- printf "%s-%s" ($name | trunc $limit | trimSuffix "-") $suffix | trimSuffix "-" -}}
+{{- else -}}
+{{- printf "%s-%s" $name $suffix | trimSuffix "-" -}}
+{{- end -}}
 {{- end -}}
 
 {{- define "apisix.service.gatewayName" -}}
@@ -41,7 +46,8 @@ If release name contains chart name it will be used as a full name.
 {{- $gateway := get $service "gateway" | default dict -}}
 {{- $gatewayName := get $gateway "name" | default "" -}}
 {{- if and (include "apisix.deployment.composed" .) (not .componentName) -}}
-{{- if .Values.apisix.deployment.dataPlane.enabled -}}
+{{- $plane := include "apisix.deployment.planeConfig" (dict "context" . "name" "dataPlane") | fromYaml -}}
+{{- if $plane.enabled -}}
 {{- $ctx := merge (dict "componentName" "data-plane" "componentRole" "data_plane") (deepCopy (omit . "Subcharts")) -}}
 {{- include "apisix.service.gatewayName" $ctx -}}
 {{- end -}}
@@ -94,7 +100,7 @@ Create the name of the service account to use
 */}}
 {{- define "apisix.serviceAccountName" -}}
 {{- if .Values.serviceAccount.create }}
-{{- default (include "apisix.fullname" .) .Values.serviceAccount.name }}
+{{- default (include "apisix.baseFullname" .) .Values.serviceAccount.name }}
 {{- else }}
 {{- default "default" .Values.serviceAccount.name }}
 {{- end }}
@@ -102,8 +108,10 @@ Create the name of the service account to use
 
 {{/* Return the replica count for the selected component. */}}
 {{- define "apisix.replicaCount" -}}
-{{- if eq .componentName "control-plane" -}}{{ .Values.apisix.deployment.controlPlane.replicaCount }}
-{{- else if eq .componentName "data-plane" -}}{{ .Values.apisix.deployment.dataPlane.replicaCount }}
+{{- if eq .componentName "control-plane" -}}
+{{- $plane := include "apisix.deployment.planeConfig" (dict "context" . "name" "controlPlane") | fromYaml -}}{{ $plane.replicaCount }}
+{{- else if eq .componentName "data-plane" -}}
+{{- $plane := include "apisix.deployment.planeConfig" (dict "context" . "name" "dataPlane") | fromYaml -}}{{ $plane.replicaCount }}
 {{- else -}}{{ .Values.replicaCount }}{{- end -}}
 {{- end -}}
 
@@ -179,7 +187,7 @@ Return the name of etcd password secret
 {{- else if .Values.externalEtcd.existingSecret }}
 {{- print .Values.externalEtcd.existingSecret }}
 {{- else if .Values.externalEtcd.user }}
-{{- printf "etcd-%s" (include "apisix.fullname" .) | trunc 63 | trimSuffix "-" }}
+{{- printf "etcd-%s" (include "apisix.baseFullname" .) | trunc 63 | trimSuffix "-" }}
 {{- end }}
 {{- end -}}
 
@@ -306,7 +314,7 @@ true
 Name of the Secret that holds the keys the chart generates.
 */}}
 {{- define "apisix.admin.credentials.generatedSecretName" -}}
-{{- printf "%s-admin-credentials" (include "apisix.fullname" .) -}}
+{{- printf "%s-admin-credentials" (include "apisix.baseFullname" .) -}}
 {{- end -}}
 
 {{/*
@@ -502,7 +510,7 @@ GatewayProxy that does not exist.
 {{- end -}}
 {{- $cp := $gp.provider.controlPlane -}}
 {{- /* the Service the controller chart's gatewayproxy.yaml uses when there are no endpoints */ -}}
-{{- $localService := printf "%s-admin" (include "apisix.fullname" .) -}}
+{{- $localService := include "apisix.service.adminName" . -}}
 {{- $explicitService := ($cp.service | default dict).name | default "" | toString -}}
 {{- $fallbackService := (($ic.apisix | default dict).adminService | default dict).name | default "" | toString -}}
 {{- $service := default $fallbackService $explicitService -}}
@@ -568,28 +576,44 @@ needs etcd and cannot run standalone.
 {{- end -}}
 
 {{- define "apisix.deployment.role" -}}
-{{- $role := default .Values.apisix.deployment.role .componentRole -}}
-{{- if eq .Values.apisix.deployment.mode "standalone" -}}
+{{- $apisix := index .Values "apisix" | default dict -}}
+{{- $deployment := get $apisix "deployment" | default dict -}}
+{{- $composed := include "apisix.deployment.composed" . -}}
+{{- $role := default (get $deployment "role" | default "traditional") .componentRole -}}
+{{- if and $composed (not .componentRole) -}}
+{{- $control := include "apisix.deployment.planeConfig" (dict "context" . "name" "controlPlane") | fromYaml -}}
+{{- if $control.enabled }}{{- $role = "control_plane" }}{{- else }}{{- $role = "data_plane" }}{{- end -}}
+{{- end -}}
+{{- if eq (get $deployment "mode" | default "traditional") "standalone" -}}
 {{- if eq $role "control_plane" -}}
 {{- fail "apisix.deployment.mode \"standalone\" cannot run with apisix.deployment.role \"control_plane\": a control plane needs etcd" -}}
 {{- end -}}
-{{- if and (eq $role "traditional") (ne (default "etcd" .Values.apisix.deployment.role_traditional.config_provider) "yaml") -}}
+{{- if and (eq $role "traditional") (ne (default "etcd" (get (get $deployment "role_traditional" | default dict) "config_provider")) "yaml") -}}
 {{- $role = "data_plane" -}}
 {{- end -}}
 {{- end -}}
 {{- $role -}}
 {{- end -}}
 
+{{- define "apisix.deployment.planeConfig" -}}
+{{- $defaults := dict "enabled" true "replicaCount" 1 "autoscaling" (dict) "podDisruptionBudget" (dict) -}}
+{{- if eq .name "dataPlane" }}{{- $_ := set $defaults "replicaCount" 2 -}}{{- end -}}
+{{- $apisix := index .context.Values "apisix" | default dict -}}
+{{- $deployment := get $apisix "deployment" | default dict -}}
+{{- $plane := get $deployment .name | default dict -}}
+{{- mergeOverwrite $defaults (deepCopy $plane) | toYaml -}}
+{{- end -}}
+
 {{- define "apisix.renderPlanes" -}}
 {{- $root := .root -}}
 {{- if include "apisix.deployment.composed" $root -}}
 {{- range $key, $name := dict "controlPlane" "control-plane" "dataPlane" "data-plane" -}}
-{{- $plane := index $root.Values.apisix.deployment $key -}}
+{{- $plane := include "apisix.deployment.planeConfig" (dict "context" $root "name" $key) | fromYaml -}}
 {{- if $plane.enabled -}}
 {{- $ctx := merge (dict "componentName" $name "componentRole" (replace "-" "_" $name) "rootContext" $root) (deepCopy (omit $root "Subcharts")) -}}
 {{- $_ := set $ctx "Subcharts" $root.Subcharts -}}
-{{- $_ := set $ctx.Values "autoscaling" (mergeOverwrite (deepCopy $root.Values.autoscaling) (deepCopy $plane.autoscaling)) -}}
-{{- $_ := set $ctx.Values "podDisruptionBudget" (mergeOverwrite (deepCopy $root.Values.podDisruptionBudget) (deepCopy $plane.podDisruptionBudget)) -}}
+{{- $_ := set $ctx.Values "autoscaling" (mergeOverwrite (deepCopy $root.Values.autoscaling) (deepCopy ($plane.autoscaling | default dict))) -}}
+{{- $_ := set $ctx.Values "podDisruptionBudget" (mergeOverwrite (deepCopy $root.Values.podDisruptionBudget) (deepCopy ($plane.podDisruptionBudget | default dict))) -}}
 {{- $manifest := include $.template $ctx | trim -}}
 {{- if $manifest }}
 ---
@@ -618,7 +642,7 @@ that configmap.yaml renders for each role.
 {{- define "apisix.deployment.configProvider" -}}
 {{- $role := include "apisix.deployment.role" . -}}
 {{- if eq $role "traditional" -}}
-{{- default "etcd" .Values.apisix.deployment.role_traditional.config_provider -}}
+{{- default "etcd" (get (get (index .Values.apisix "deployment") "role_traditional" | default dict) "config_provider") -}}
 {{- else if eq $role "data_plane" -}}
 {{- eq .Values.apisix.deployment.mode "standalone" | ternary "yaml" "etcd" -}}
 {{- else -}}

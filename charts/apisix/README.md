@@ -29,9 +29,10 @@ its intended mode explicitly. An implicit mode from an earlier chart default
 can be replaced when chart defaults or upgrade flags change; do not rely on a
 plain upgrade to preserve an unrecorded topology choice.
 
-The `decoupled` mode deploys separate control-plane and data-plane workloads in
-a single release. Switching an existing release between `traditional` and
-`decoupled` changes the workloads, selectors and component Service names. This
+The `decoupled` mode supports both the existing single-role deployment and an
+explicitly composed control-plane and data-plane deployment in one release.
+Switching an existing release between `traditional` and `decoupled` changes the
+workloads, selectors and component Service names. This
 can change in-cluster DNS names and can create new Services with new ClusterIP,
 NodePort or LoadBalancer allocations. Clients, Ingress backends, Gateway API
 references and monitoring integrations that use Service names must be updated.
@@ -40,6 +41,24 @@ leaving the Service without ready endpoints. Keeping its name and address does
 not make this a zero-downtime switch, and the chart provides no outage bound.
 Use a separate release and an explicit traffic cutover when uninterrupted
 traffic or a reversible production migration is required.
+
+To compose both planes, enable the opt-in switch:
+
+```yaml
+apisix:
+  deployment:
+    mode: decoupled
+    composition:
+      enabled: true
+```
+
+Existing releases with `mode: decoupled` and an explicit `role` keep their
+single Deployment and Service identities until `composition.enabled` is set.
+The composed release uses `<fullname>-control-plane` and `<fullname>-data-plane`
+workloads. Its Admin Service and generated credentials Secret are owned by the
+control plane, while the Gateway and Metrics Services are owned by the data
+plane. Missing plane maps from older saved values use the chart defaults, so an
+upgrade with `--reuse-values` does not fail because the new maps are absent.
 
 For an intentional migration to `decoupled`, preserve the existing Gateway
 Service identity with `service.gateway.name` and keep its type, ports,
@@ -718,6 +737,7 @@ keyring.
 | apisix.dataEncryption.secretKeys | list | `["key1"]` | Keys of the Secret `secretName` that hold the keyring, in keyring order |
 | apisix.dataEncryption.secretName | string | `""` | Name of an existing Secret that holds the keyring. Use it instead of `keyring` |
 | apisix.deleteURITailSlash | bool | `false` | Delete the '/' at the end of the URI |
+| apisix.deployment.composition | object | `{"enabled":false}` | Explicitly compose control-plane and data-plane workloads. Existing decoupled releases with an explicit role remain single-role deployments until this is enabled. |
 | apisix.deployment.controlPlane | object | `{"autoscaling":{},"enabled":true,"podDisruptionBudget":{},"replicaCount":1}` | Deploy the APISIX control plane component when mode is decoupled. |
 | apisix.deployment.dataPlane | object | `{"autoscaling":{},"enabled":true,"podDisruptionBudget":{},"replicaCount":2}` | Deploy the APISIX data plane component when mode is decoupled. |
 | apisix.deployment.mode | string | `"traditional"` | Apache APISIX deployment mode Optional: traditional, decoupled, standalone standalone is file-driven standalone: rules are read from the mounted apisix.yaml, and the default traditional role is rendered as data_plane. For API-driven standalone, keep mode traditional and set role_traditional.config_provider to yaml.  ref: https://apisix.apache.org/docs/apisix/deployment-modes/ |

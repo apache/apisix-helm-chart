@@ -76,7 +76,7 @@ spec:
       {{- end }}
       terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
       containers:
-        {{- $useTraditionalYaml := and (eq (include "apisix.deployment.role" $) "traditional") (eq .Values.apisix.deployment.role_traditional.config_provider "yaml") }}
+        {{- $useTraditionalYaml := and (eq (include "apisix.deployment.role" $) "traditional") (eq (include "apisix.deployment.configProvider" $) "yaml") }}
         - name: {{ .Chart.Name }}
           {{- with .Values.securityContext }}
           securityContext:
@@ -96,7 +96,7 @@ spec:
           {{- include "apisix.tplvalues.render" (dict "value" .Values.extraEnvVars "context" $) | nindent 12 }}
           {{- end }}
 
-          {{- if or (not (include "apisix.deployment.composed" .)) (ne (include "apisix.deployment.role" .) "data_plane") }}
+          {{- if ne .componentRole "data_plane" }}
           {{- if .Values.apisix.admin.credentials.secretName }}
             - name: APISIX_ADMIN_KEY
               valueFrom:
