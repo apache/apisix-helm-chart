@@ -13,11 +13,11 @@ If release name contains chart name it will be used as a full name.
 */}}
 {{- define "apisix.untruncatedFullname" -}}
 {{- if .Values.fullnameOverride -}}
-{{- .Values.fullnameOverride | trimSuffix "-" -}}
+{{- .Values.fullnameOverride -}}
 {{- else -}}
 {{- $name := default .Chart.Name .Values.nameOverride -}}
-{{- if contains $name .Release.Name -}}{{ .Release.Name | trimSuffix "-" }}
-{{- else -}}{{ printf "%s-%s" .Release.Name $name | trimSuffix "-" }}{{- end -}}
+{{- if contains $name .Release.Name -}}{{ .Release.Name }}
+{{- else -}}{{ printf "%s-%s" .Release.Name $name }}{{- end -}}
 {{- end -}}
 {{- end -}}
 
@@ -32,7 +32,7 @@ If release name contains chart name it will be used as a full name.
 {{- $untruncated := include "apisix.untruncatedFullname" . -}}
 {{- if gt (len $untruncated) $limit -}}
 {{- $hash := sha256sum $untruncated | trunc 8 -}}
-{{- $prefixLimit := sub $limit (add 10 (len .componentName)) | int -}}
+{{- $prefixLimit := sub $limit 10 | int -}}
 {{- printf "%s-%s-%s" ($base | trunc $prefixLimit | trimSuffix "-") $hash .componentName -}}
 {{- else -}}
 {{- printf "%s-%s" ($base | trunc $limit | trimSuffix "-") .componentName -}}
@@ -52,55 +52,49 @@ If release name contains chart name it will be used as a full name.
 {{- end -}}
 {{- end -}}
 
-{{- define "apisix.service.adminName" -}}
-{{- $service := index .Values "apisix" | default dict -}}
-{{- $admin := get $service "admin" | default dict -}}
-{{- $name := get $admin "serviceName" | default "" -}}
-{{- if $name -}}{{ tpl $name . | trunc 63 | trimSuffix "-" -}}
+{{/* Resolve each name once per release render in the owning Service's context. */}}
+{{- define "apisix.service.name" -}}
+{{- $root := .context.rootContext | default .context -}}
+{{- $cacheKey := printf "_apisixServiceName_%s" .suffix -}}
+{{- if not (hasKey $root $cacheKey) -}}
+{{- $template := dict "Name" (printf "%s/%s.yaml" $root.Template.BasePath .template) "BasePath" $root.Template.BasePath -}}
+{{- $ctx := merge (dict "Template" $template) $root -}}
+{{- if include "apisix.deployment.composed" $root -}}
+{{- $_ := set $ctx "componentName" .component -}}
+{{- $_ := set $ctx "componentRole" (replace "-" "_" .component) -}}
+{{- end -}}
+{{- $name := "" -}}
+{{- if .override -}}
+{{- if not (kindIs "string" .override) -}}
+{{- fail (printf "The %s Service name override must be a string" .suffix) -}}
+{{- end -}}
+{{- $name = tpl .override $ctx | trunc 63 | trimSuffix "-" -}}
+{{- if not (regexMatch "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" $name) -}}
+{{- fail (printf "The %s Service name override must render to a non-empty DNS label" .suffix) -}}
+{{- end -}}
 {{- else -}}
-{{- $ctx := . -}}
-{{- if and (include "apisix.deployment.composed" .) (not .componentName) -}}
-{{- $ctx = merge (dict "componentName" "control-plane" "componentRole" "control_plane") (deepCopy (omit . "Subcharts")) -}}
+{{- $name = include "apisix.suffixedName" (dict "context" $ctx "suffix" .suffix) -}}
 {{- end -}}
-{{- include "apisix.suffixedName" (dict "context" $ctx "suffix" "admin") -}}
+{{- $_ := set $root $cacheKey $name -}}
 {{- end -}}
+{{- get $root $cacheKey -}}
+{{- end -}}
+
+{{- define "apisix.service.adminName" -}}
+{{- include "apisix.service.name" (dict "context" . "override" .Values.apisix.admin.serviceName "component" "control-plane" "suffix" "admin" "template" "service-admin") -}}
 {{- end -}}
 
 {{- define "apisix.service.controlName" -}}
-{{- $control := index .Values "control" | default dict -}}
-{{- $service := get $control "service" | default dict -}}
-{{- $name := get $service "name" | default "" -}}
-{{- if $name -}}{{ tpl $name . | trunc 63 | trimSuffix "-" -}}
-{{- else -}}
-{{- include "apisix.suffixedName" (dict "context" . "suffix" "control") -}}
-{{- end -}}
+{{- include "apisix.service.name" (dict "context" . "override" .Values.control.service.name "component" "control-plane" "suffix" "control" "template" "service-control") -}}
 {{- end -}}
 
 {{- define "apisix.service.metricsName" -}}
-{{- $apisix := index .Values "apisix" | default dict -}}
-{{- $prometheus := get $apisix "prometheus" | default dict -}}
-{{- $name := get $prometheus "serviceName" | default "" -}}
-{{- if $name -}}{{ tpl $name . | trunc 63 | trimSuffix "-" -}}
-{{- else -}}
-{{- include "apisix.suffixedName" (dict "context" . "suffix" "prometheus-metrics") -}}
-{{- end -}}
+{{- include "apisix.service.name" (dict "context" . "override" .Values.apisix.prometheus.serviceName "component" "data-plane" "suffix" "prometheus-metrics" "template" "service-metrics") -}}
 {{- end -}}
 
 {{- define "apisix.service.gatewayName" -}}
-{{- $service := index .Values "service" | default dict -}}
-{{- $gateway := get $service "gateway" | default dict -}}
-{{- $gatewayName := get $gateway "name" | default "" -}}
-{{- if and (include "apisix.deployment.composed" .) (not .componentName) -}}
-{{- $plane := include "apisix.deployment.planeConfig" (dict "context" . "name" "dataPlane") | fromYaml -}}
-{{- if $plane.enabled -}}
-{{- $ctx := merge (dict "componentName" "data-plane" "componentRole" "data_plane") (deepCopy (omit . "Subcharts")) -}}
-{{- include "apisix.service.gatewayName" $ctx -}}
-{{- end -}}
-{{- else if $gatewayName -}}
-{{- tpl $gatewayName . | trunc 63 | trimSuffix "-" -}}
-{{- else -}}
-{{- include "apisix.suffixedName" (dict "context" . "suffix" "gateway") -}}
-{{- end -}}
+{{- $gateway := .Values.service.gateway | default dict -}}
+{{- include "apisix.service.name" (dict "context" . "override" $gateway.name "component" "data-plane" "suffix" "gateway" "template" "service-gateway") -}}
 {{- end -}}
 
 {{/*
@@ -127,13 +121,15 @@ Selector labels
 */}}
 {{- define "apisix.selectorLabels" -}}
 {{- if .Values.service.labelsOverride }}
-{{- if and .componentName (hasKey .Values.service.labelsOverride "app.kubernetes.io/component") }}
-{{- fail "labelsOverride cannot override app.kubernetes.io/component in decoupled mode" }}
-{{- end }}
 {{- tpl (.Values.service.labelsOverride | toYaml) . }}
 {{- else }}
 app.kubernetes.io/name: {{ include "apisix.name" . }}
+{{- if .componentName }}
+{{- /* Helm release names are lowercase, so this cannot match a legacy instance. */}}
+app.kubernetes.io/instance: Composed-{{ include "apisix.fullname" . }}
+{{- else }}
 app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end }}
 {{- end }}
 {{- if .componentName }}
 app.kubernetes.io/component: {{ .componentName }}
@@ -195,9 +191,21 @@ prometheus:
 {{- merge .Values.apisix.pluginAttrs (include "apisix.basePluginAttrs" . | fromYaml) | toYaml -}}
 {{- end -}}
 
-{{/*
-Scheme to use while connecting etcd
-*/}}
+{{/* Keep the legacy hostname for existing releases and resolve the dependency's
+     actual Service name for composed planes. */}}
+{{- define "apisix.etcd.serviceHost" -}}
+{{- if .Values.etcd.fullnameOverride -}}
+{{- .Values.etcd.fullnameOverride -}}
+{{- else -}}
+{{- $serviceName := printf "%s-etcd" .Release.Name -}}
+{{- if .componentName -}}
+{{- $serviceName = include "common.names.fullname" .Subcharts.etcd -}}
+{{- end -}}
+{{- printf "%s.%s.svc.%s" $serviceName .Release.Namespace .Values.etcd.clusterDomain -}}
+{{- end -}}
+{{- end -}}
+
+{{/* Scheme to use while connecting etcd. */}}
 {{- define "apisix.etcd.auth.scheme" -}}
 {{- if .Values.etcd.auth.tls.enabled }}
 {{- "https" }}

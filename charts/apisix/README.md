@@ -90,21 +90,28 @@ NodePorts, load balancer allocations or external DNS records. The chart keeps
 the existing Admin and Control Ingress resource names while updating their
 backend Service names. Set `apisix.prometheus.serviceName` to the existing
 Metrics Service name when Prometheus integrations use a fixed Service name.
-Do not use `--reset-values` during
-this change unless the target mode and Service migration have been planned.
+If you set `ingress-controller.gatewayProxy.publishService`, update its
+`namespace/name` reference when the Gateway Service changes. Avoid
+`--reset-values` until you have planned the target mode and Service migration.
 
 Each plane has its own Deployment, configuration, selectors, Services, replicas,
 `autoscaling` and `podDisruptionBudget` overrides. Overrides inherit the top-level
 settings. Both planes share the release ServiceAccount and etcd credentials.
 Gateway ingress targets the data plane; Admin and Control ingress target the
 control plane. The data plane Admin API is disabled in decoupled mode, and the
-Admin Service is rendered only for the control plane. The Control listener still
-requires `control.enabled=true` and an appropriate `control.service.ip` if
-accessed outside the Pod.
+Admin Service is rendered only for the control plane. The Control Service
+selects the control plane too, even when you retain its old name. Point checks
+for per-Pod data-plane state, such as `/v1/healthcheck`, at data-plane Pods.
+Access to the Control listener from outside the Pod requires
+`control.enabled=true` and an appropriate `control.service.ip`.
 
 Disable either plane with `controlPlane.enabled` or `dataPlane.enabled`. Keep
 at least one plane enabled. Composition requires deployments without host
-networking, host ports or `fullCustomConfig`. When enabled alongside the
+networking, host ports, `fullCustomConfig` or `service.labelsOverride`. A
+custom selector can overlap the legacy traditional selector during an in-place
+topology migration. In a composed release, `podLabels` cannot replace the
+generated `app.kubernetes.io/name`, `app.kubernetes.io/instance`, or
+`app.kubernetes.io/component` selector labels. When enabled alongside the
 control plane, the bundled ingress controller uses the release's Admin Service.
 A data-plane-only release needs an explicit controller configuration if its
 controller should use an external Admin endpoint.
@@ -670,11 +677,14 @@ key:
        secretKeys: [key1, key2, key3]
    ```
 
-   In a decoupled deployment, upgrade the data planes before the control plane.
-   When rotating your own key, first adding the new key after the current one
-   and moving it to the front in a second upgrade lets all pods learn the new
-   key before it is used to encrypt data. This does not remove the need to pause
-   other writers from step 2 until step 4 is complete.
+   For decoupled planes in separate releases, upgrade the data planes before
+   the control plane. In a composed release, Helm can roll out both planes in
+   parallel. Keep all writers paused and wait for both Deployments to complete
+   their rollouts before step 4. When using a Secret, reference a new Secret
+   name to trigger a rollout so the Pods read the updated environment variables.
+   When rotating a private key, you can first append the new key and wait for
+   every plane to roll out, then move the new key to the front in a second
+   upgrade. Keep writers paused from step 2 through step 4.
 
 4. PUT the bodies from step 2, not the result of a new GET:
 
@@ -983,7 +993,7 @@ keyring.
 | service.http.enabled | bool | `true` | Enable plain HTTP listeners |
 | service.http.hostPort | number | `nil` | Bind the APISIX HTTP container port to a host port. |
 | service.http.servicePort | int | `80` | Kubernetes service port for HTTP traffic |
-| service.labelsOverride | object | `{}` | Override default labels assigned to Apache APISIX gateway resources |
+| service.labelsOverride | object | `{}` | Override default labels assigned to Apache APISIX gateway resources. This is not supported when composing control and data planes. |
 | service.stream | object | `{"enabled":false,"tcp":[],"udp":[]}` | Apache APISIX service settings for stream. L4 proxy (TCP/UDP) |
 | service.stream.enabled | bool | `false` | Enable the stream (L4 proxy) subsystem |
 | service.stream.tcp | list | `[]` | TCP proxy port list, element format: port number, or a map with `addr` and optional `tls` / `tls_passthrough` |

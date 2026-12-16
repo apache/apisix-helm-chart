@@ -19,7 +19,7 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ include "apisix.service.metricsName" . }}
+  name: {{ include "apisix.service.metricsName" . | quote }}
   namespace: {{ .Release.Namespace }}
   labels:
     {{- include "apisix.labels" . | nindent 4 }}

@@ -149,6 +149,31 @@ tests:
           count: 0
         template: templates/admin-credentials-secret.yaml
 
+  - it: uses the bundled etcd Service name in both the APISIX config and the init container
+    release:
+      name: edge-etcd
+    set:
+      etcd.auth.token.enabled: false
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+    asserts:
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: deployment.etcd.host[0]
+          value: http://edge-etcd.demo.svc.cluster.local:2379
+        template: templates/configmap.yaml
+        documentSelector:
+          path: metadata.name
+          value: edge-etcd-apisix-data-plane
+      - matchRegex:
+          path: spec.template.spec.initContainers[0].command[2]
+          pattern: 'nc -z edge-etcd\.demo\.svc\.cluster\.local 2379'
+        template: templates/deployment.yaml
+        documentSelector:
+          path: metadata.name
+          value: edge-etcd-apisix-data-plane
+
   - it: rejects a composition with both planes disabled
     set:
       etcd.auth.token.enabled: false
@@ -214,6 +239,116 @@ tests:
         documentSelector:
           path: metadata.name
           value: apisix-data-plane
+
+  - it: keeps composed selectors disjoint from the traditional selector
+    set:
+      etcd.auth.token.enabled: false
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+    asserts:
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/instance"]
+          value: Composed-apisix-control-plane
+        template: templates/deployment.yaml
+        documentSelector:
+          path: metadata.name
+          value: apisix-control-plane
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/instance"]
+          value: Composed-apisix-data-plane
+        template: templates/deployment.yaml
+        documentSelector:
+          path: metadata.name
+          value: apisix-data-plane
+      - equal:
+          path: spec.selector["app.kubernetes.io/instance"]
+          value: Composed-apisix-data-plane
+        template: templates/service-gateway.yaml
+
+  - it: keeps long component selector identities within label limits
+    set:
+      etcd.auth.token.enabled: false
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+    release:
+      name: release-name-that-is-long-enough-for-component-hash
+    asserts:
+      - matchRegex:
+          path: spec.selector.matchLabels["app.kubernetes.io/instance"]
+          pattern: '^Composed-release-name-that-is-[0-9a-f]{8}-control-plane$'
+        template: templates/deployment.yaml
+        documentSelector:
+          path: spec.selector.matchLabels["app.kubernetes.io/component"]
+          value: control-plane
+
+  - it: evaluates the Admin Service override in the control plane context
+    values:
+      - deployment-composition/service-name-template.yaml
+    asserts:
+      - equal:
+          path: spec.provider.controlPlane.service.name
+          value: apisix-control-plane-service-admin
+        template: templates/ingress-controller-gatewayproxy.yaml
+      - equal:
+          path: metadata.name
+          value: apisix-control-plane-service-admin
+        template: templates/service-admin.yaml
+      - equal:
+          path: spec.rules[0].http.paths[0].backend.service.name
+          value: apisix-control-plane-service-admin
+        template: templates/ingress-admin.yaml
+
+  - it: emits overridden Service names as strings
+    values:
+      - deployment-composition/service-name-string.yaml
+    asserts:
+      - equal:
+          path: metadata.name
+          value: "true"
+        template: templates/service-admin.yaml
+      - isType:
+          path: metadata.name
+          type: string
+        template: templates/service-admin.yaml
+
+  - it: preserves an explicit zero PDB minAvailable
+    set:
+      etcd.auth.token.enabled: false
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+      podDisruptionBudget.enabled: true
+      apisix.deployment.dataPlane.podDisruptionBudget.minAvailable: 0
+    asserts:
+      - equal:
+          path: spec.minAvailable
+          value: 0
+        template: templates/pdb.yaml
+        documentSelector:
+          path: metadata.name
+          value: apisix-data-plane
+
+  - it: rejects labelsOverride in composed mode
+    set:
+      etcd.auth.token.enabled: false
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+      service.labelsOverride.app: legacy-apisix
+    asserts:
+      - failedTemplate:
+          errorPattern: composition.enabled does not support service.labelsOverride
+        template: templates/validate.yaml
+
+  - it: rejects a legacy instance label on composed pods
+    set:
+      etcd.auth.token.enabled: false
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+      podLabels:
+        app.kubernetes.io/instance: apisix
+    asserts:
+      - failedTemplate:
+          errorPattern: podLabels cannot override the composed plane selector label app.kubernetes.io/instance
+        template: templates/validate.yaml
 
   - it: preserves the traditional selector contract with labelsOverride
     set:
@@ -349,18 +484,18 @@ tests:
     asserts:
       - equal:
           path: metadata.name
-          value: product-37cbc672-control-plane
+          value: production-ingress-g-37cbc672-control-plane
         template: templates/deployment.yaml
         documentSelector:
           path: metadata.name
-          value: product-37cbc672-control-plane
+          value: production-ingress-g-37cbc672-control-plane
       - equal:
           path: metadata.name
-          value: production-in-37cbc672-data-plane
+          value: production-ingress-gate-37cbc672-data-plane
         template: templates/deployment.yaml
         documentSelector:
           path: metadata.name
-          value: production-in-37cbc672-data-plane
+          value: production-ingress-gate-37cbc672-data-plane
 
   - it: lets a plane PDB override the inherited availability field
     set:

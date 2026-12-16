@@ -252,7 +252,7 @@ service:
   # -- Override the gateway Service name. Set this to an existing gateway Service name during a chart migration.
   gateway:
     name: ""
-  # -- Override default labels assigned to Apache APISIX gateway resources
+  # -- Override default labels assigned to Apache APISIX gateway resources. This is not supported when composing control and data planes.
   labelsOverride: {}
   # labelsOverride:
   #   app.kubernetes.io/name: "{{ .Release.Name }}"

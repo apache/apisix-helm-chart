@@ -19,7 +19,7 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ include "apisix.service.controlName" . }}
+  name: {{ include "apisix.service.controlName" . | quote }}
   namespace: {{ .Release.Namespace }}
   annotations:
     {{- range $key, $value := .Values.control.service.annotations }}

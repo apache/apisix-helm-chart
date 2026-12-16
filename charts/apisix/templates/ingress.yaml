@@ -67,12 +67,12 @@ spec:
             pathType: ImplementationSpecific
             backend:
               service:
-                name: {{ $serviceName }}
+                name: {{ $serviceName | quote }}
                 port:
                   number:  {{ $svcPort }}
             {{- else }}
             backend:
-              serviceName: {{ $serviceName }}
+              serviceName: {{ $serviceName | quote }}
               servicePort: {{ $svcPort }}
             {{- end }}
           {{- end }}

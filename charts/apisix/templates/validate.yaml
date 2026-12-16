@@ -30,6 +30,14 @@ limitations under the License.
 {{- if .Values.apisix.fullCustomConfig.enabled }}
 {{- fail "apisix.deployment.composition.enabled does not support apisix.fullCustomConfig.enabled; configure the rendered APISIX settings instead" }}
 {{- end }}
+{{- if .Values.service.labelsOverride }}
+{{- fail "apisix.deployment.composition.enabled does not support service.labelsOverride; custom selectors can overlap the legacy traditional selector during a topology migration" }}
+{{- end }}
+{{- range $key := list "app.kubernetes.io/name" "app.kubernetes.io/instance" "app.kubernetes.io/component" }}
+{{- if hasKey ($.Values.podLabels | default dict) $key }}
+{{- fail (printf "podLabels cannot override the composed plane selector label %s" $key) }}
+{{- end }}
+{{- end }}
 {{- end }}
 {{- /* Helm's schema regexp treats some Unicode whitespace as nonblank. */}}
 {{- if and (.Values.apisix.customPlugins).enabled (not (.Values.apisix.fullCustomConfig).enabled) }}
