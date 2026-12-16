@@ -84,8 +84,13 @@ Read the actual name from the existing release before setting the override.
 Reusing that name lets Helm patch the
 existing Gateway Service and retain its ClusterIP or load balancer allocation
 while the data-plane workload is updated. `service.gateway.name` only covers
-the Gateway Service; Admin, Control and Metrics Service names still change in
-decoupled mode. Do not use `--reset-values` during
+the Gateway Service. Set `apisix.admin.serviceName` and `control.service.name`
+to the existing Admin and Control Service names when those Services use fixed
+NodePorts, load balancer allocations or external DNS records. The chart keeps
+the existing Admin and Control Ingress resource names while updating their
+backend Service names. Set `apisix.prometheus.serviceName` to the existing
+Metrics Service name when Prometheus integrations use a fixed Service name.
+Do not use `--reset-values` during
 this change unless the target mode and Service migration have been planned.
 
 Each plane has its own Deployment, configuration, selectors, Services, replicas,
@@ -724,6 +729,7 @@ keyring.
 | apisix.admin.ingress.tls | list | `[]` | Ingress TLS settings |
 | apisix.admin.ip | string | `"0.0.0.0"` | which ip to listen on for Apache APISIX admin API. Set to `"[::]"` when on IPv6 single stack |
 | apisix.admin.port | int | `9180` | which port to use for Apache APISIX admin API |
+| apisix.admin.serviceName | string | `""` | Override the Admin Service name. Set this to the existing Service name when composing an existing release. |
 | apisix.admin.servicePort | int | `9180` | Service port to use for Apache APISIX admin API |
 | apisix.admin.type | string | `"ClusterIP"` | admin service type |
 | apisix.customPlugins | object | `{"enabled":false,"luaPath":"/opts/custom_plugins/?.lua","plugins":[{"attrs":{},"configMap":{"mounts":[{"key":"the-file-name","path":"mount-path"}],"name":"configmap-name"},"name":"plugin-name"}]}` | Configure custom HTTP plugins from an image, extraVolumes, or a ConfigMap. |
@@ -830,6 +836,7 @@ keyring.
 | apisix.prometheus.enabled | bool | `false` | Enable Prometheus metrics. ref: https://apisix.apache.org/docs/apisix/plugins/prometheus/ |
 | apisix.prometheus.metricPrefix | string | `"apisix_"` | prefix of the metrics |
 | apisix.prometheus.path | string | `"/apisix/prometheus/metrics"` | path of the metrics endpoint |
+| apisix.prometheus.serviceName | string | `""` | Override the Metrics Service name. Set this to the existing Service name when composing an existing release. |
 | apisix.proxyCache | object | `{"cacheTtl":"10s","zones":[{"cache_levels":"1:2","disk_path":"/tmp/disk_cache_one","disk_size":"1G","memory_size":"50m","name":"disk_cache_one"},{"memory_size":"50m","name":"memory_cache"}]}` | Proxy caching configuration used by the proxy-cache plugin. |
 | apisix.proxyCache.cacheTtl | string | `"10s"` | The default caching time in disk if the upstream does not specify the cache time |
 | apisix.proxyCache.zones | list | `[{"cache_levels":"1:2","disk_path":"/tmp/disk_cache_one","disk_size":"1G","memory_size":"50m","name":"disk_cache_one"},{"memory_size":"50m","name":"memory_cache"}]` | The parameters of a cache. The `memory_size` field stores the cache index for the disk strategy and the cache content for the memory strategy; `disk_size`, `disk_path` and `cache_levels` only apply to the disk strategy. |
@@ -881,6 +888,7 @@ keyring.
 | control.service.annotations | object | `{}` | Control annotations |
 | control.service.externalIPs | list | `[]` | IPs for which nodes in the cluster will also accept traffic for the servic |
 | control.service.ip | string | `"127.0.0.1"` | which ip to listen on for Apache APISIX Control API |
+| control.service.name | string | `""` | Override the Control Service name. Set this to the existing Service name when composing an existing release. |
 | control.service.port | int | `9090` | which port to use for Apache APISIX Control API |
 | control.service.servicePort | int | `9090` | Service port to use for Apache APISIX Control API |
 | control.service.type | string | `"ClusterIP"` | Control service type |

@@ -84,8 +84,13 @@ Read the actual name from the existing release before setting the override.
 Reusing that name lets Helm patch the
 existing Gateway Service and retain its ClusterIP or load balancer allocation
 while the data-plane workload is updated. `service.gateway.name` only covers
-the Gateway Service; Admin, Control and Metrics Service names still change in
-decoupled mode. Do not use `--reset-values` during
+the Gateway Service. Set `apisix.admin.serviceName` and `control.service.name`
+to the existing Admin and Control Service names when those Services use fixed
+NodePorts, load balancer allocations or external DNS records. The chart keeps
+the existing Admin and Control Ingress resource names while updating their
+backend Service names. Set `apisix.prometheus.serviceName` to the existing
+Metrics Service name when Prometheus integrations use a fixed Service name.
+Do not use `--reset-values` during
 this change unless the target mode and Service migration have been planned.
 
 Each plane has its own Deployment, configuration, selectors, Services, replicas,

@@ -17,7 +17,9 @@
 # limitations under the License.
 
 {{- if (and .Values.control.enabled .Values.control.ingress.enabled) -}}
-{{- $serviceName := include "apisix.suffixedName" (dict "context" . "suffix" "control") -}}
+{{- $root := .rootContext | default . -}}
+{{- $fullName := include "apisix.suffixedName" (dict "context" $root "suffix" "control") -}}
+{{- $serviceName := include "apisix.service.controlName" . -}}
 {{- $svcPort := .Values.control.service.servicePort -}}
 {{- if and .Values.control.ingress.className (not (semverCompare ">=1.18-0" .Capabilities.KubeVersion.GitVersion)) }}
   {{- if not (hasKey .Values.control.ingress.annotations "kubernetes.io/ingress.class") }}
@@ -33,7 +35,7 @@ apiVersion: extensions/v1beta1
 {{- end }}
 kind: Ingress
 metadata:
-  name: {{ $serviceName }}
+  name: {{ $fullName }}
   labels:
     {{- include "apisix.labels" . | nindent 4 }}
   {{- with .Values.control.ingress.annotations }}

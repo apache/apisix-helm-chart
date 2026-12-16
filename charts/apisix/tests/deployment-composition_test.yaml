@@ -295,6 +295,95 @@ tests:
           value: apisix-gateway-public
         template: templates/ingress.yaml
 
+  - it: preserves existing Admin and Control Service names when composing
+    set:
+      etcd.auth.token.enabled: false
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+      apisix.admin.serviceName: apisix-admin
+      control.service.name: apisix-control
+      apisix.admin.ingress.enabled: true
+      control.ingress.enabled: true
+    asserts:
+      - equal:
+          path: metadata.name
+          value: apisix-admin
+        template: templates/service-admin.yaml
+      - equal:
+          path: metadata.name
+          value: apisix-control
+        template: templates/service-control.yaml
+      - equal:
+          path: metadata.name
+          value: apisix-admin
+        template: templates/ingress-admin.yaml
+      - equal:
+          path: metadata.name
+          value: apisix-control
+        template: templates/ingress-control.yaml
+
+  - it: preserves an existing Metrics Service name when composing
+    set:
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+      apisix.prometheus.enabled: true
+      apisix.prometheus.serviceName: apisix-prometheus-metrics
+      metrics.serviceMonitor.enabled: true
+    asserts:
+      - equal:
+          path: metadata.name
+          value: apisix-prometheus-metrics
+        template: templates/service-metrics.yaml
+      - equal:
+          path: metadata.name
+          value: apisix
+        template: templates/service-monitor.yaml
+
+  - it: keeps plane Service names distinct for long release names
+    release:
+      name: production-ingress-gateway-primary-a
+    set:
+      etcd.auth.token.enabled: false
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+    asserts:
+      - equal:
+          path: metadata.name
+          value: product-37cbc672-control-plane
+        template: templates/deployment.yaml
+        documentSelector:
+          path: metadata.name
+          value: product-37cbc672-control-plane
+      - equal:
+          path: metadata.name
+          value: production-in-37cbc672-data-plane
+        template: templates/deployment.yaml
+        documentSelector:
+          path: metadata.name
+          value: production-in-37cbc672-data-plane
+
+  - it: lets a plane PDB override the inherited availability field
+    set:
+      etcd.auth.token.enabled: false
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+      podDisruptionBudget.enabled: true
+      apisix.deployment.dataPlane.podDisruptionBudget.maxUnavailable: 1
+    asserts:
+      - notExists:
+          path: spec.minAvailable
+        template: templates/pdb.yaml
+        documentSelector:
+          path: metadata.name
+          value: apisix-data-plane
+      - equal:
+          path: spec.maxUnavailable
+          value: 1
+        template: templates/pdb.yaml
+        documentSelector:
+          path: metadata.name
+          value: apisix-data-plane
+
   - it: keeps a legacy data plane single-role deployment
     set:
       etcd.auth.token.enabled: false

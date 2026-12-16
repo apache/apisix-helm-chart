@@ -19,7 +19,7 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ include "apisix.suffixedName" (dict "context" . "suffix" "prometheus-metrics") }}
+  name: {{ include "apisix.service.metricsName" . }}
   namespace: {{ .Release.Namespace }}
   labels:
     {{- include "apisix.labels" . | nindent 4 }}

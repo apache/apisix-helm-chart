@@ -39,7 +39,13 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: {{ include "apisix.configmap" . | sha256sum }}
+        {{- $config := "" -}}
+        {{- if include "apisix.deployment.composed" . }}
+        {{- $config = include "apisix.configmap" . -}}
+        {{- else }}
+        {{- $config = include (print $.Template.BasePath "/configmap.yaml") . -}}
+        {{- end }}
+        checksum/config: {{ $config | sha256sum }}
         {{- if and (eq .Values.apisix.deployment.mode "standalone") (not .Values.apisix.deployment.standalone.existingConfigMap) }}
         checksum/standalone-config: {{ include (print $.Template.BasePath "/apisix-config-cm.yaml") . | sha256sum }}
         {{- end }}

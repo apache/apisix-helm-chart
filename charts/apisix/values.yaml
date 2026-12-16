@@ -298,6 +298,8 @@ control:
     port: 9090
     # -- Service port to use for Apache APISIX Control API
     servicePort: 9090
+    # -- Override the Control Service name. Set this to the existing Service name when composing an existing release.
+    name: ""
   # -- Using ingress access Apache APISIX Control service
   ingress:
     # -- Enable an Ingress resource in front of the Control API service
@@ -576,6 +578,8 @@ apisix:
     port: 9180
     # -- Service port to use for Apache APISIX admin API
     servicePort: 9180
+    # -- Override the Admin Service name. Set this to the existing Service name when composing an existing release.
+    serviceName: ""
     # -- Admin API support CORS response headers
     cors: true
     # -- Admin API credentials.
@@ -838,6 +842,8 @@ apisix:
     metricPrefix: apisix_
     # -- container port where the metrics are exposed
     containerPort: 9091
+    # -- Override the Metrics Service name. Set this to the existing Service name when composing an existing release.
+    serviceName: ""
 
   # -- Customize the list of APISIX plugins to enable. By default, APISIX's [default plugins](https://github.com/apache/apisix/blob/master/apisix/cli/config.lua#L196) are automatically used.
   plugins: []

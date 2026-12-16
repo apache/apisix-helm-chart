@@ -11,21 +11,32 @@ Create a default fully qualified app name.
 We truncate at 63 chars because some Kubernetes name fields are limited to this (by the DNS naming spec).
 If release name contains chart name it will be used as a full name.
 */}}
-{{- define "apisix.baseFullname" -}}
+{{- define "apisix.untruncatedFullname" -}}
 {{- if .Values.fullnameOverride -}}
-{{- .Values.fullnameOverride | trunc 63 | trimSuffix "-" -}}
+{{- .Values.fullnameOverride | trimSuffix "-" -}}
 {{- else -}}
 {{- $name := default .Chart.Name .Values.nameOverride -}}
-{{- if contains $name .Release.Name -}}{{ .Release.Name | trunc 63 | trimSuffix "-" }}
-{{- else -}}{{ printf "%s-%s" .Release.Name $name | trunc 63 | trimSuffix "-" }}{{- end -}}
+{{- if contains $name .Release.Name -}}{{ .Release.Name | trimSuffix "-" }}
+{{- else -}}{{ printf "%s-%s" .Release.Name $name | trimSuffix "-" }}{{- end -}}
 {{- end -}}
+{{- end -}}
+
+{{- define "apisix.baseFullname" -}}
+{{- include "apisix.untruncatedFullname" . | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
 {{- define "apisix.fullname" -}}
 {{- $base := include "apisix.baseFullname" . -}}
 {{- if .componentName -}}
 {{- $limit := sub 43 (len .componentName) | int -}}
+{{- $untruncated := include "apisix.untruncatedFullname" . -}}
+{{- if gt (len $untruncated) $limit -}}
+{{- $hash := sha256sum $untruncated | trunc 8 -}}
+{{- $prefixLimit := sub $limit (add 10 (len .componentName)) | int -}}
+{{- printf "%s-%s-%s" ($base | trunc $prefixLimit | trimSuffix "-") $hash .componentName -}}
+{{- else -}}
 {{- printf "%s-%s" ($base | trunc $limit | trimSuffix "-") .componentName -}}
+{{- end -}}
 {{- else -}}{{ $base }}{{- end -}}
 {{- end -}}
 
@@ -38,6 +49,40 @@ If release name contains chart name it will be used as a full name.
 {{- printf "%s-%s" ($name | trunc $limit | trimSuffix "-") $suffix | trimSuffix "-" -}}
 {{- else -}}
 {{- printf "%s-%s" $name $suffix | trimSuffix "-" -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "apisix.service.adminName" -}}
+{{- $service := index .Values "apisix" | default dict -}}
+{{- $admin := get $service "admin" | default dict -}}
+{{- $name := get $admin "serviceName" | default "" -}}
+{{- if $name -}}{{ tpl $name . | trunc 63 | trimSuffix "-" -}}
+{{- else -}}
+{{- $ctx := . -}}
+{{- if and (include "apisix.deployment.composed" .) (not .componentName) -}}
+{{- $ctx = merge (dict "componentName" "control-plane" "componentRole" "control_plane") (deepCopy (omit . "Subcharts")) -}}
+{{- end -}}
+{{- include "apisix.suffixedName" (dict "context" $ctx "suffix" "admin") -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "apisix.service.controlName" -}}
+{{- $control := index .Values "control" | default dict -}}
+{{- $service := get $control "service" | default dict -}}
+{{- $name := get $service "name" | default "" -}}
+{{- if $name -}}{{ tpl $name . | trunc 63 | trimSuffix "-" -}}
+{{- else -}}
+{{- include "apisix.suffixedName" (dict "context" . "suffix" "control") -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "apisix.service.metricsName" -}}
+{{- $apisix := index .Values "apisix" | default dict -}}
+{{- $prometheus := get $apisix "prometheus" | default dict -}}
+{{- $name := get $prometheus "serviceName" | default "" -}}
+{{- if $name -}}{{ tpl $name . | trunc 63 | trimSuffix "-" -}}
+{{- else -}}
+{{- include "apisix.suffixedName" (dict "context" . "suffix" "prometheus-metrics") -}}
 {{- end -}}
 {{- end -}}
 
@@ -613,7 +658,11 @@ needs etcd and cannot run standalone.
 {{- $ctx := merge (dict "componentName" $name "componentRole" (replace "-" "_" $name) "rootContext" $root) (deepCopy (omit $root "Subcharts")) -}}
 {{- $_ := set $ctx "Subcharts" $root.Subcharts -}}
 {{- $_ := set $ctx.Values "autoscaling" (mergeOverwrite (deepCopy $root.Values.autoscaling) (deepCopy ($plane.autoscaling | default dict))) -}}
-{{- $_ := set $ctx.Values "podDisruptionBudget" (mergeOverwrite (deepCopy $root.Values.podDisruptionBudget) (deepCopy ($plane.podDisruptionBudget | default dict))) -}}
+{{- $pdb := deepCopy $root.Values.podDisruptionBudget -}}
+{{- $planePdb := deepCopy ($plane.podDisruptionBudget | default dict) -}}
+{{- if hasKey $planePdb "minAvailable" }}{{- $_ := unset $pdb "maxUnavailable" }}{{- end -}}
+{{- if hasKey $planePdb "maxUnavailable" }}{{- $_ := unset $pdb "minAvailable" }}{{- end -}}
+{{- $_ := set $ctx.Values "podDisruptionBudget" (mergeOverwrite $pdb $planePdb) -}}
 {{- $manifest := include $.template $ctx | trim -}}
 {{- if $manifest }}
 ---
@@ -627,13 +676,6 @@ needs etcd and cannot run standalone.
 {{- end -}}
 
 {{/* The Admin Service is owned by the control plane in a composed release. */}}
-{{- define "apisix.service.adminName" -}}
-{{- $ctx := . -}}
-{{- if and (include "apisix.deployment.composed" .) (not .componentName) -}}
-{{- $ctx = merge (dict "componentName" "control-plane" "componentRole" "control_plane") (deepCopy (omit . "Subcharts")) -}}
-{{- end -}}
-{{- include "apisix.suffixedName" (dict "context" $ctx "suffix" "admin") -}}
-{{- end -}}
 
 {{/*
 The config provider APISIX runs with, following the config_provider values
