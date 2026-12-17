@@ -908,6 +908,8 @@ etcd:
     registry: docker.io
     repository: bitnamilegacy/etcd
     # -- Pinned etcd image tag. Override repository and digest for your registry.
+    # If the private repository is not recognized by the dependency, also set
+    # global.security.allowInsecureImages: true.
     tag: 3.6.4-debian-12-r3
     # -- Immutable multi-architecture manifest digest for the pinned tag.
     digest: "sha256:db0fec3c3fa1d508faf8d1b03e4976ea54e4e3f368335d66f4b1313662f37483"
