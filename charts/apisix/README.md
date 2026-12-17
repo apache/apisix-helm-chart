@@ -8,30 +8,63 @@ You can use Apache APISIX to handle traditional north-south traffic, as well as 
 
 This chart bootstraps all the components needed to run Apache APISIX on a Kubernetes Cluster using [Helm](https://helm.sh).
 
-## Workload security defaults
+## Optional workload security profile
 
-The official APISIX 3.21 Ubuntu image uses UID/GID 636. The Pod explicitly sets
-these numeric IDs so Kubernetes can enforce `runAsNonRoot` even though the image
-metadata names the user `apisix`. Custom images and admission-assigned IDs must
-supply compatible Pod and init-container settings. `seccompProfile` requires
-Kubernetes 1.19+ and `fsGroupChangePolicy` requires 1.20+. Older clusters must clear
-unsupported fields and separately verify compatibility of the enabled dependencies.
+The default values preserve the workload security and ServiceAccount token behavior of the
+3.0.0 chart. The chart also supports an opt-in profile for the official Apache APISIX 3.21
+Ubuntu image. It runs APISIX and the built-in init containers as UID/GID 636, drops all
+capabilities, disables privilege escalation, uses the RuntimeDefault seccomp profile and
+sets a read-only root filesystem. `runtimeVolumes.enabled` adds emptyDir mounts for the
+configuration, logs, `/tmp` and nginx temporary directories. The init container copies the
+image's packaged configuration and log links into the writable configuration and log mounts.
 
-The container drops all capabilities, disables privilege escalation and uses a
-read-only root filesystem. Writable emptyDir mounts hold configuration generated
-by `apisix init`, logs, PID/socket files, nginx temporary files and `/tmp`.
-A non-root init container using the same image copies packaged configuration
-and stdout/stderr log symlinks before the mounted config.yaml overrides it.
-Custom cache and plugin write paths need additional writable mounts.
+Apply the profile explicitly and test it with the image and admission policies used by your
+cluster. `seccompProfile` requires Kubernetes 1.19 or later and `fsGroupChangePolicy` requires
+Kubernetes 1.20 or later.
 
-ServiceAccount creation retains its existing default. Token automount defaults
-to false on the Pod, independently of the account. Kubernetes discovery requires
-explicitly enabling `serviceAccount.automountServiceAccountToken` and suitable
-RBAC. The Ingress Controller has its own ServiceAccount and token settings.
+```yaml
+runtimeVolumes:
+  enabled: true
+podSecurityContext:
+  fsGroup: 636
+  fsGroupChangePolicy: OnRootMismatch
+  runAsNonRoot: true
+  runAsUser: 636
+  runAsGroup: 636
+  seccompProfile:
+    type: RuntimeDefault
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop: [ALL]
+  readOnlyRootFilesystem: true
+  runAsNonRoot: true
+initContainer:
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: [ALL]
+    readOnlyRootFilesystem: true
+    runAsNonRoot: true
+    runAsUser: 636
+    runAsGroup: 636
+serviceAccount:
+  automountServiceAccountToken: false
+```
+
+`runtimeVolumes.enabled` is independent of `securityContext.readOnlyRootFilesystem` so existing
+releases that already provide writable paths through `extraVolumeMounts` can be upgraded without
+receiving duplicate mounts. When both are enabled, an explicit `extraVolumeMounts` entry for a
+packaged runtime path takes precedence over the chart-managed emptyDir mount. Other custom cache
+or plugin write paths still need their own writable mounts.
+
+A null `serviceAccount.automountServiceAccountToken` leaves the Pod and a chart-created
+ServiceAccount without an explicit setting. Set it to `true` or `false` to override the cluster
+and ServiceAccount behavior. Kubernetes discovery also requires suitable RBAC.
 
 ## Prerequisites
 
-* Kubernetes v1.20+ for the default security settings
+* Kubernetes v1.14+
 * Helm v3.8+
 
 ## Install
@@ -150,6 +183,15 @@ release history, use `apisix.admin.credentials.secretName`.
 ### To 3.1.0
 
 This chart upgrades the default gateway to Apache APISIX 3.21.0.
+
+The workload security profile in this change is opt-in. An upgrade with the default values keeps
+the existing Pod, container, init-container and ServiceAccount token behavior. If you enable
+`runtimeVolumes.enabled` together with read-only and non-root security settings, Kubernetes replaces
+the APISIX Pods and the new Pods must pass the image UID, writable-path and admission-policy checks
+before they become Ready. Existing `extraVolumeMounts` entries for packaged runtime paths are kept
+and take precedence over chart-managed mounts, so the #805-style workaround does not produce
+duplicate mount paths. Roll out this profile separately and verify readiness before making it the
+value used by all environments.
 
 * If you set `apisix.fullCustomConfig.enabled: true` for a `traditional` or `control_plane`
   deployment with `deployment.admin.admin_key_required` enabled, give every entry in
@@ -383,9 +425,9 @@ When `etcd.enabled` is true, `initContainer.resources` and
 both Deployment and DaemonSet workloads. They are independent of the top-level
 `resources` and `securityContext`, which configure the APISIX container.
 
-The wait container resources default to `{}`; its security context defaults to
-non-root UID/GID 636, no capabilities, no privilege escalation and a read-only
-root filesystem. Set its security context to `{}` to inherit Pod settings. Applicable `podSecurityContext` settings still apply to `wait-etcd`.
+The wait container resources and security context default to `{}`. Set its security context explicitly
+when enabling the optional workload security profile. Applicable `podSecurityContext` settings still
+apply to `wait-etcd`.
 For example:
 
 ```yaml
@@ -865,7 +907,7 @@ keyring.
 | ingress.tls | list | `[]` | Ingress TLS settings |
 | initContainer.image | string | `"busybox"` | Init container image |
 | initContainer.resources | object | `{}` | Resource requests and limits for the wait-etcd init container (only used when etcd.enabled is true) |
-| initContainer.securityContext | object | `{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"readOnlyRootFilesystem":true,"runAsGroup":636,"runAsNonRoot":true,"runAsUser":636}` | Container security context for wait-etcd. Empty by default to inherit applicable podSecurityContext settings. |
+| initContainer.securityContext | object | `{}` | Container security context for wait-etcd. Empty by default to inherit applicable podSecurityContext settings. |
 | initContainer.tag | float | `1.28` | Init container tag |
 | lifecycle | object | `{"preStop":{"exec":{"command":["/bin/sh","-c","sleep 30"]}}}` | Lifecycle hooks for the Apache APISIX container |
 | metrics | object | `{"serviceMonitor":{"annotations":{},"enabled":false,"interval":"15s","labels":{},"name":"","namespace":""}}` | Observability configuration. |
@@ -883,12 +925,13 @@ keyring.
 | podDisruptionBudget.maxUnavailable | int | `1` | Set the maxUnavailable of podDisruptionBudget |
 | podDisruptionBudget.minAvailable | string | `"90%"` | Set the `minAvailable` of podDisruptionBudget. You can specify only one of `maxUnavailable` and `minAvailable` in a single PodDisruptionBudget. See [Specifying a Disruption Budget for your Application](https://kubernetes.io/docs/tasks/run-application/configure-pdb/#specifying-a-poddisruptionbudget) for more details |
 | podLabels | object | `{}` | Labels to add to each pod |
-| podSecurityContext | object | `{"fsGroup":636,"fsGroupChangePolicy":"OnRootMismatch","runAsGroup":636,"runAsNonRoot":true,"runAsUser":636,"seccompProfile":{"type":"RuntimeDefault"}}` | Set the securityContext for Apache APISIX pods |
+| podSecurityContext | object | `{}` | Set the securityContext for Apache APISIX pods |
 | priorityClassName | string | `""` | Set [priorityClassName](https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/#pod-priority) for Apache APISIX pods |
 | rbac.create | bool | `false` | Whether RBAC resources (ClusterRole and ClusterRoleBinding) should be created |
 | replicaCount | int | `1` | if useDaemonSet is true or autoscaling.enabled is true, replicaCount not become effective |
 | resources | object | `{}` | Set pod resource requests & limits |
-| securityContext | object | `{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"readOnlyRootFilesystem":true,"runAsNonRoot":true}` | Set the securityContext for Apache APISIX container |
+| runtimeVolumes | object | `{"enabled":false}` | Enable emptyDir mounts and the init container used by the read-only root filesystem profile |
+| securityContext | object | `{}` | Set the securityContext for Apache APISIX container |
 | service.externalIPs | list | `[]` | IPs for which nodes in the cluster will also accept traffic for the service |
 | service.externalTrafficPolicy | string | `"Cluster"` | Setting how the Service route external traffic. If you want to keep the client source IP, you can set this to Local, ref: https://kubernetes.io/docs/tasks/access-application-cluster/create-external-load-balancer/#preserving-the-client-source-ip |
 | service.http | object | `{"additionalContainerPorts":[],"containerPort":9080,"enabled":true,"hostPort":null,"servicePort":80}` | Apache APISIX service settings for http |
@@ -906,7 +949,7 @@ keyring.
 | service.tls.servicePort | int | `443` | Kubernetes service port for HTTPS traffic |
 | service.type | string | `"NodePort"` | Apache APISIX service type for user access itself |
 | serviceAccount.annotations | object | `{}` | Annotations to add to the ServiceAccount |
-| serviceAccount.automountServiceAccountToken | bool | `false` | Whether to mount the ServiceAccount token into APISIX pods |
+| serviceAccount.automountServiceAccountToken | string | `nil` | Whether to mount the ServiceAccount token into APISIX pods. Leave null to preserve Kubernetes and admission defaults. |
 | serviceAccount.create | bool | `false` | Whether a ServiceAccount should be created for the APISIX pods |
 | serviceAccount.name | string | `""` | Name of the ServiceAccount to use. If not set and create is true, a name is generated from the chart fullname |
 | terminationGracePeriodSeconds | int | `30` | Number of seconds Kubernetes waits for Apache APISIX to terminate gracefully |
