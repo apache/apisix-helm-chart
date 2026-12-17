@@ -42,6 +42,19 @@ tests:
           value: 17085
         template: configmap.yaml
 
+  - it: keeps default probes when older values omit the probe map
+    set:
+      apisix.status.probes: null
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+          value: /status/ready
+        template: deployment.yaml
+      - equal:
+          path: spec.template.spec.containers[0].startupProbe.httpGet.path
+          value: /status
+        template: deployment.yaml
+
   - it: exposes the same probes for a control plane role
     set:
       apisix.deployment.role: control_plane
