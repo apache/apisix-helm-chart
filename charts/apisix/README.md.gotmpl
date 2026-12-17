@@ -362,7 +362,9 @@ to this release's Gateway Service (`<namespace>/<gateway-service-name>`).
 The Service and reference share the same name helper, including name overrides.
 Set `ingress-controller.gatewayProxy.publishService` for an explicitly managed
 Service, or `ingress-controller.gatewayProxy.statusAddress` for static addresses.
-Static addresses suppress automatic publishService selection.
+Static addresses suppress automatic publishService selection. Set
+`ingress-controller.gatewayProxy.publishServiceAuto: false` to retain the previous
+behavior with no published address.
 
 ## Configure the wait-etcd init container
 

@@ -27,6 +27,7 @@ for release, overrides in [
     ("prod", {"service": {"gateway": {"name": "not-a-supported-override-on-this-chart"}}}),
     ("prod", {"ingress-controller": {"gatewayProxy": {"publishService": "other/external"}}}),
     ("prod", {"ingress-controller": {"gatewayProxy": {"statusAddress": ["192.0.2.1"]}}}),
+    ("prod", {"ingress-controller": {"gatewayProxy": {"publishServiceAuto": False}}}),
 ]:
     overrides.setdefault("ingress-controller", {})["enabled"] = True
     overrides["etcd"] = {"auth": {"token": {"enabled": False}}}
@@ -39,8 +40,12 @@ for release, overrides in [
     proxy = next(doc for doc in docs if doc["kind"] == "GatewayProxy")
     service = next(doc for doc in docs if doc["kind"] == "Service" and
                    doc["metadata"].get("labels", {}).get("app.kubernetes.io/service") == "apisix-gateway")
+    ingresses = [doc for doc in docs if doc["kind"] == "Ingress"]
+    if ingresses:
+        backend = ingresses[0]["spec"]["rules"][0]["http"]["paths"][0]["backend"]
+        assert backend["service"]["name"] == service["metadata"]["name"]
     settings = overrides["ingress-controller"].get("gatewayProxy", {})
-    if settings.get("statusAddress"):
+    if settings.get("statusAddress") or settings.get("publishServiceAuto") is False:
         assert "publishService" not in proxy["spec"]
     else:
         assert proxy["spec"]["publishService"] == settings.get("publishService", "gateway/" + service["metadata"]["name"])
