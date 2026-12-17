@@ -86,17 +86,23 @@ spec:
           command: ["/bin/sh", "-ec"]
           args:
             - |
-              {{- if .Values.etcd.auth.tls.includeSystemCA }}
-              cat {{ .Values.etcd.auth.tls.systemCAPath | quote }} > /tmp/apisix-etcd-ca-bundle.pem
-              {{- else }}
-              : > /tmp/apisix-etcd-ca-bundle.pem
+              {{- $upstreamCA := and .Values.apisix.ssl.enabled .Values.apisix.ssl.existingCASecret }}
+              {{- $includeSystemCA := not $upstreamCA }}
+              {{- if ne .Values.etcd.auth.tls.includeSystemCA nil }}
+              {{- $includeSystemCA = .Values.etcd.auth.tls.includeSystemCA }}
               {{- end }}
-              echo >> /tmp/apisix-etcd-ca-bundle.pem
-              cat {{ printf "/etcd-ca/%s" .Values.etcd.auth.tls.caFilename | quote }} >> /tmp/apisix-etcd-ca-bundle.pem
-              {{- if and .Values.apisix.ssl.enabled .Values.apisix.ssl.existingCASecret }}
-              echo >> /tmp/apisix-etcd-ca-bundle.pem
-              cat {{ printf "/usr/local/apisix/conf/ssl/%s" .Values.apisix.ssl.certCAFilename | quote }} >> /tmp/apisix-etcd-ca-bundle.pem
-              {{- end }}
+              {
+                {{- if $includeSystemCA }}
+                cat -- '{{ .Values.etcd.auth.tls.systemCAPath | default "/etc/ssl/certs/ca-certificates.crt" | replace "'" "'\"'\"'" }}'
+                printf '\n'
+                {{- end }}
+                cat -- '/etcd-ca/{{ .Values.etcd.auth.tls.caFilename | default "ca.crt" | replace "'" "'\"'\"'" }}'
+                printf '\n'
+                {{- if $upstreamCA }}
+                cat -- '/usr/local/apisix/conf/ssl/{{ .Values.apisix.ssl.certCAFilename | replace "'" "'\"'\"'" }}'
+                printf '\n'
+                {{- end }}
+              } > /var/run/apisix-etcd-ca/bundle.pem
               {{- if eq .Values.apisix.deployment.mode "standalone" }}
               ln -s /apisix-config/apisix.yaml /usr/local/apisix/conf/apisix.yaml
               {{- end }}
@@ -251,6 +257,8 @@ spec:
             - name: etcd-ca
               mountPath: /etcd-ca
               readOnly: true
+            - name: etcd-ca-bundle
+              mountPath: /var/run/apisix-etcd-ca
           {{- end }}
           {{- if eq .Values.apisix.deployment.mode "standalone" }}
             - mountPath: /apisix-config
@@ -345,8 +353,10 @@ spec:
           secret:
             secretName: {{ .Values.etcd.auth.tls.caSecret | quote }}
             items:
-              - key: {{ .Values.etcd.auth.tls.caFilename | quote }}
-                path: {{ .Values.etcd.auth.tls.caFilename | quote }}
+              - key: {{ .Values.etcd.auth.tls.caFilename | default "ca.crt" | quote }}
+                path: {{ .Values.etcd.auth.tls.caFilename | default "ca.crt" | quote }}
+        - name: etcd-ca-bundle
+          emptyDir: {}
         {{- end }}
         {{- if eq .Values.apisix.deployment.mode "standalone" }}
         - configMap:

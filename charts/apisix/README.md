@@ -8,26 +8,25 @@ You can use Apache APISIX to handle traditional north-south traffic, as well as 
 
 This chart bootstraps all the components needed to run Apache APISIX on a Kubernetes Cluster using [Helm](https://helm.sh).
 
-## Independent etcd CA trust
+## Use an etcd CA without enabling gateway HTTPS
 
-For server-authenticated etcd TLS configure `etcd.auth.tls.enabled=true`,
-`caSecret` and `caFilename`, plus HTTPS external endpoints. This does not require
-`apisix.ssl.enabled`. Client certificates remain separately optional for mTLS.
+For server-authenticated etcd TLS, set `etcd.auth.tls.enabled=true`, `caSecret`
+and `caFilename`, and use HTTPS for external endpoints. Gateway HTTPS can stay
+disabled. Client certificates are configured separately for mTLS.
 
-APISIX has one shared nginx trust bundle. At container startup the chart combines
-the image's system CA store, the etcd CA and any enabled existing APISIX upstream
-CA into `/tmp/apisix-etcd-ca-bundle.pem`. This preserves simultaneous upstream
-trust instead of silently replacing it with the etcd CA. `includeSystemCA=false`
-opts out of system roots; custom images can set `systemCAPath` explicitly.
-This trust is global, so each bundled CA can authenticate other outbound TLS
-connections too. A raw full custom config must reference this bundle itself.
+APISIX uses a shared trust bundle for etcd and other outbound TLS connections.
+The chart adds the etcd CA to the existing APISIX CA when
+`apisix.ssl.existingCASecret` is active. Otherwise it retains the image's system
+roots by default. `etcd.auth.tls.includeSystemCA` explicitly controls whether to
+include the system roots, and `systemCAPath` selects their location in custom
+images. For `apisix.fullCustomConfig`, set `apisix.ssl.ssl_trusted_certificate`
+to `/var/run/apisix-etcd-ca/bundle.pem` in the supplied configuration.
 
-The Secret uses a directory mount. Rotate it with an explicit Pod rollout to
-rebuild the bundle and reload nginx trust; projection alone does not reload
-APISIX TLS state. `/tmp` must be writable; the secure workload defaults supply
-an emptyDir for read-only root filesystems. Keep PEM files newline-terminated.
-The generated command retains standalone symlink initialization and delegates
-to the official image entrypoint.
+The entrypoint builds the bundle on a writable `emptyDir` at Pod startup. After
+updating the CA Secret, restart the APISIX workload to rebuild the bundle. For a
+CA rollover, put both CAs in the Secret and roll the Pods before rotating the
+etcd server certificate. Remove the old CA and roll the Pods again after all
+servers use the new certificate.
 
 ## Prerequisites
 
@@ -803,8 +802,8 @@ keyring.
 | control.service.port | int | `9090` | which port to use for Apache APISIX Control API |
 | control.service.servicePort | int | `9090` | Service port to use for Apache APISIX Control API |
 | control.service.type | string | `"ClusterIP"` | Control service type |
-| etcd | object | `{"auth":{"rbac":{"create":false,"existingSecret":"","existingSecretPasswordKey":"","rootPassword":""},"tls":{"caFilename":"ca.crt","caSecret":"","certFilename":"","certKeyFilename":"","enabled":false,"existingSecret":"","includeSystemCA":true,"sni":"","systemCAPath":"/etc/ssl/certs/ca-certificates.crt","verify":true}},"autoCompactionMode":"periodic","autoCompactionRetention":"1h","containerSecurityContext":{"enabled":false},"defrag":{"cronjob":{"podLabels":{"{{ include \"apisix.etcd.clientLabel\" . }}":"true"}}},"disasterRecovery":{"cronjob":{"podLabels":{"{{ include \"apisix.etcd.clientLabel\" . }}":"true"}}},"enabled":true,"image":{"registry":"docker.io","repository":"bitnamilegacy/etcd","tag":"latest"},"networkPolicy":{"allowExternal":false},"preUpgradeJob":{"podLabels":{"{{ include \"apisix.etcd.clientLabel\" . }}":"true"}},"prefix":"/apisix","replicaCount":3,"service":{"port":2379},"startupRetry":2,"timeout":30,"watchTimeout":50}` | etcd configuration use the FQDN address or the IP of the etcd |
-| etcd.auth | object | `{"rbac":{"create":false,"existingSecret":"","existingSecretPasswordKey":"","rootPassword":""},"tls":{"caFilename":"ca.crt","caSecret":"","certFilename":"","certKeyFilename":"","enabled":false,"existingSecret":"","includeSystemCA":true,"sni":"","systemCAPath":"/etc/ssl/certs/ca-certificates.crt","verify":true}}` | if etcd.enabled is true, set more values of bitnamilegacy/etcd helm chart |
+| etcd | object | `{"auth":{"rbac":{"create":false,"existingSecret":"","existingSecretPasswordKey":"","rootPassword":""},"tls":{"caFilename":"ca.crt","caSecret":"","certFilename":"","certKeyFilename":"","enabled":false,"existingSecret":"","includeSystemCA":null,"sni":"","systemCAPath":"/etc/ssl/certs/ca-certificates.crt","verify":true}},"autoCompactionMode":"periodic","autoCompactionRetention":"1h","containerSecurityContext":{"enabled":false},"defrag":{"cronjob":{"podLabels":{"{{ include \"apisix.etcd.clientLabel\" . }}":"true"}}},"disasterRecovery":{"cronjob":{"podLabels":{"{{ include \"apisix.etcd.clientLabel\" . }}":"true"}}},"enabled":true,"image":{"registry":"docker.io","repository":"bitnamilegacy/etcd","tag":"latest"},"networkPolicy":{"allowExternal":false},"preUpgradeJob":{"podLabels":{"{{ include \"apisix.etcd.clientLabel\" . }}":"true"}},"prefix":"/apisix","replicaCount":3,"service":{"port":2379},"startupRetry":2,"timeout":30,"watchTimeout":50}` | etcd configuration use the FQDN address or the IP of the etcd |
+| etcd.auth | object | `{"rbac":{"create":false,"existingSecret":"","existingSecretPasswordKey":"","rootPassword":""},"tls":{"caFilename":"ca.crt","caSecret":"","certFilename":"","certKeyFilename":"","enabled":false,"existingSecret":"","includeSystemCA":null,"sni":"","systemCAPath":"/etc/ssl/certs/ca-certificates.crt","verify":true}}` | if etcd.enabled is true, set more values of bitnamilegacy/etcd helm chart |
 | etcd.auth.rbac.create | bool | `false` | Require clients to authenticate to etcd. APISIX connects as root with the password from `rootPassword` or `existingSecret`; when both are empty, a password is generated into the Secret `<etcd fullname>`. For an existing release, read "Access to the bundled etcd" in the README first |
 | etcd.auth.rbac.existingSecret | string | `""` | Name of an existing Secret with the root password, used instead of rootPassword. Requires etcd.auth.rbac.create to be true |
 | etcd.auth.rbac.existingSecretPasswordKey | string | `""` | Key of existingSecret that holds the root password. The default is etcd-root-password |
@@ -815,7 +814,7 @@ keyring.
 | etcd.auth.tls.certKeyFilename | string | `""` | Client private key filename in existingSecret. Required when certFilename is set. |
 | etcd.auth.tls.enabled | bool | `false` | Enable TLS settings for the APISIX etcd connection. For external etcd, also use https:// endpoints in externalEtcd.host. Client certificates are optional. |
 | etcd.auth.tls.existingSecret | string | `""` | Secret containing the optional etcd client certificate and key. Mounted when TLS is enabled and the name is non-empty, including with fullCustomConfig. Required when certFilename and certKeyFilename are set. |
-| etcd.auth.tls.includeSystemCA | bool | `true` | Include the image system trust store in the generated bundle. |
+| etcd.auth.tls.includeSystemCA | string | `nil` | Include the image system trust store in the generated bundle. By default, include it only when no existing APISIX CA Secret is active. |
 | etcd.auth.tls.sni | string | `""` | TLS server name used when etcd.auth.tls.enabled is true. Omitted when empty so the endpoint hostname is used. For IP endpoints, set a DNS name covered by every endpoint certificate, since IP SANs are not matched. |
 | etcd.auth.tls.systemCAPath | string | `"/etc/ssl/certs/ca-certificates.crt"` | System trust store path in the APISIX image. |
 | etcd.auth.tls.verify | bool | `true` | Whether to verify the etcd endpoint certificate when etcd.auth.tls.enabled is true. |
