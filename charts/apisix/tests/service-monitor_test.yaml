@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: APISIX ServiceMonitor
+release:
+  name: apisix
+  namespace: gateway
+tests:
+  - it: selects the release metrics Service from a separate monitoring namespace
+    set:
+      apisix.prometheus.enabled: true
+      metrics.serviceMonitor.enabled: true
+      metrics.serviceMonitor.namespace: monitoring
+    asserts:
+      - equal:
+          path: metadata.namespace
+          value: monitoring
+        template: service-monitor.yaml
+      - equal:
+          path: spec.namespaceSelector.matchNames
+          value:
+            - gateway
+        template: service-monitor.yaml
+      - notExists:
+          path: spec.selector.matchLabels["helm.sh/chart"]
+        template: service-monitor.yaml
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/service"]
+          value: apisix-prometheus-metrics
+        template: service-monitor.yaml
+      - equal:
+          path: spec.endpoints[0].port
+          value: prometheus
+        template: service-monitor.yaml
+
+  - it: uses the release namespace when the ServiceMonitor stays beside the metrics Service
+    set:
+      apisix.prometheus.enabled: true
+      metrics.serviceMonitor.enabled: true
+    asserts:
+      - equal:
+          path: metadata.namespace
+          value: gateway
+        template: service-monitor.yaml
+      - equal:
+          path: spec.namespaceSelector.matchNames
+          value:
+            - gateway
+        template: service-monitor.yaml
+
+  - it: rejects a ServiceMonitor without the APISIX Prometheus service
+    set:
+      metrics.serviceMonitor.enabled: true
+    asserts:
+      - failedTemplate:
+          errorMessage: metrics.serviceMonitor.enabled requires apisix.prometheus.enabled=true

@@ -11,13 +11,12 @@ This chart bootstraps all the components needed to run Apache APISIX on a Kubern
 ## ServiceMonitor discovery
 
 Enable both `apisix.prometheus.enabled` and `metrics.serviceMonitor.enabled`.
-The ServiceMonitor can live in a monitoring namespace, while its namespace
-selector always targets the Services in this release's namespace. Discovery uses
-stable selector labels rather than chart version labels, so upgrades do not
-silently detach metrics targets. The endpoint references the Service's named
-`prometheus` port. Scrape timeout and target/metric relabeling are configurable.
-The Prometheus operator and its CRDs must already be installed; its Prometheus
-resource must select this ServiceMonitor and permit the target namespace.
+Set `metrics.serviceMonitor.namespace` when the ServiceMonitor belongs in a
+monitoring namespace. The namespace selector always targets the metrics Service
+in the APISIX release namespace, and stable selector labels keep the target
+attached across chart upgrades. The Prometheus operator and its CRDs must
+already be installed, and the Prometheus resource must select this
+ServiceMonitor and permit the target namespace.
 
 ## Prerequisites
 
