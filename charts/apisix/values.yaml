@@ -30,8 +30,8 @@ image:
   # -- Apache APISIX image tag
   # Overrides the image tag whose default is the chart appVersion.
   tag: 3.21.0-ubuntu
-  # -- Immutable multi-architecture manifest digest for the pinned tag.
-  digest: "sha256:398ded33cde36b60ca7f5dd58e8d8132b41afffaf7ac4bb72db8491fc316fe55"
+  # -- Set a manifest digest, use `auto` to pin the chart's default repository and tag, or set an empty string to use the tag.
+  digest: auto
 
 # -- set false to use `Deployment`, set true to use `DaemonSet`
 useDaemonSet: false
@@ -164,8 +164,8 @@ initContainer:
   image: busybox
   # -- Init container tag
   tag: 1.28
-  # -- Immutable multi-architecture manifest digest for the pinned tag.
-  digest: "sha256:141c253bc4c3fd0a201d32dc1f493bcf3fff003b6df416dea4f41046e0f37d47"
+  # -- Set a manifest digest, use `auto` to pin the chart's default repository and tag, or set an empty string to use the tag.
+  digest: auto
   # -- Resource requests and limits for the wait-etcd init container (only used when etcd.enabled is true)
   resources: {}
     # requests:
@@ -933,24 +933,20 @@ externalEtcd:
 # use the FQDN address or the IP of the etcd
 etcd:
   # -- Install the bundled etcd; disable explicitly when supplying externalEtcd endpoints.
-  # this etcd is based on bitnamilegacy/etcd helm chart and latest bitnami docker image, only for development and testing purposes,
-  # if you want to use etcd in production, we recommend you to install etcd by yourself and use `externalEtcd` to connect it.
+  # Bundled etcd is intended for development and testing. For production, configure an
+  # externally managed etcd cluster and connect through `externalEtcd`.
   enabled: true
 
   # To use a custom StorageClass for the bundled etcd PVCs, uncomment and set:
   # persistence:
   #   storageClass: "my-storage-class"
 
-  # -- docker image for built-in etcd
+  # -- etcd image settings
   image:
     registry: docker.io
     repository: bitnamilegacy/etcd
-    # -- Pinned etcd image tag. Override repository and digest for your registry.
-    # If the private repository is not recognized by the dependency, also set
-    # global.security.allowInsecureImages: true.
-    tag: 3.6.4-debian-12-r3
-    # -- Immutable multi-architecture manifest digest for the pinned tag.
-    digest: "sha256:db0fec3c3fa1d508faf8d1b03e4976ea54e4e3f368335d66f4b1313662f37483"
+    # -- Existing default tag. To pin a version and digest explicitly, see "Pinned images and external etcd" in the README.
+    tag: latest
 
   # -- apisix configurations prefix
   prefix: "/apisix"

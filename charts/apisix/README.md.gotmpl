@@ -136,21 +136,36 @@ The bundled ingress integration derives the Admin Service and `publishService` f
 
 ## Pinned images and external etcd
 
-The default APISIX and bundled etcd images use immutable multi-architecture
-manifest digests. The etcd image is 3.6.4, matching the 12.0.18 dependency's
-pre-upgrade hook. When changing a repository or tag, also set its matching
-digest, or explicitly clear the digest to select by tag. Mirror both manifests
-and layers when using a private registry. The bundled etcd dependency validates
-its image repository. If a private etcd mirror is not recognized by that
-dependency, set `global.security.allowInsecureImages: true` together with the
-mirror settings.
+The default APISIX and wait-etcd images use immutable multi-architecture
+manifest digests. `image.digest: auto` and `initContainer.digest: auto` only pin
+an exact match for the chart's default repository and tag. Existing repository
+and tag overrides continue to select by tag. Set a matching digest for a custom
+image, or set the digest to an empty string to select by tag explicitly. When
+using a private registry, mirror both manifests and layers.
 
-Bundled etcd remains enabled to preserve existing installations. To use an
-externally managed cluster set `etcd.enabled=false`, configure real
-`externalEtcd.host` endpoints and credentials, and migrate and verify data first.
-Disabling bundled etcd during an upgrade removes its release-managed workloads;
-this is not a data migration. Back up and test restoration before etcd upgrades;
-a downgrade from etcd 3.6 to 3.5 is not a Helm rollback procedure.
+Bundled etcd remains enabled and retains its existing image defaults. To pin a
+new bundled installation, or an existing cluster whose running version is
+compatible, set the following values. This image contains the pre-upgrade hook
+script used by the `12.0.18` dependency, and both the StatefulSet and hook Job
+use the same image.
+
+```yaml
+etcd:
+  image:
+    tag: 3.6.4-debian-12-r3
+    digest: sha256:db0fec3c3fa1d508faf8d1b03e4976ea54e4e3f368335d66f4b1313662f37483
+```
+
+For an existing release, check the running etcd version, back up the data, and
+test restoration before changing the image. Follow etcd's supported upgrade and
+downgrade procedures for version changes. For an unrecognized private etcd
+mirror, the dependency requires `global.security.allowInsecureImages: true`
+together with the mirror settings.
+
+To use an externally managed cluster, set `etcd.enabled=false` and configure
+real `externalEtcd.host` endpoints and credentials. For an existing bundled
+release, migrate and verify the data first. Disabling bundled etcd during an
+upgrade removes its release-managed workloads.
 
 ## Prerequisites
 
