@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: APISIX Prometheus Service type
+templates:
+  - service-metrics.yaml
+set:
+  apisix.prometheus.enabled: true
+tests:
+  - it: defaults to ClusterIP
+    asserts: &defaultService
+      - equal:
+          path: spec.type
+          value: ClusterIP
+  - it: retains ClusterIP when older values omit the entire service map
+    set:
+      apisix.prometheus.service: null
+    asserts: *defaultService
+  - it: permits an explicit NodePort
+    set:
+      apisix.prometheus.service.type: NodePort
+    asserts:
+      - equal:
+          path: spec.type
+          value: NodePort
