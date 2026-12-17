@@ -136,18 +136,29 @@ The bundled ingress integration derives the Admin Service and `publishService` f
 
 ## Graceful shutdown
 
-The official image uses `STOPSIGNAL SIGQUIT`. On termination the generated
-preStop hook waits `gracefulShutdown.preStopSeconds` for endpoint removal;
-Kubernetes then delivers the image stop signal and nginx drains active requests.
-The grace period must cover that wait, `apisix.nginx.workerShutdownTimeout`,
-and `gracefulShutdown.safetyMarginSeconds`. Defaults allow 10 + 240 + 5 seconds
-within a 300 second grace period. Connections exceeding this budget may close.
+Existing releases keep their configured termination grace period and lifecycle
+hooks. The default remains a 30-second grace period with a `sleep 30` hook.
+To opt in to the generated drain hook, apply the following values.
 
-`gracefulShutdown.enabled=false` disables the automatic hook. An explicitly
-configured `lifecycle.preStop` takes precedence, including null to omit it;
-`postStart` is preserved. With a custom hook or image, operators must configure
-and validate their own shutdown budget and stop signal. This controls process
-termination, not external load balancer propagation or unlimited connection drain.
+```yaml
+terminationGracePeriodSeconds: 300
+gracefulShutdown:
+  enabled: true
+lifecycle:
+  preStop: null
+```
+
+The generated hook waits for endpoint removal. Kubernetes then sends the
+image's stop signal (`SIGQUIT` for the official APISIX image) and NGINX drains
+active requests. The grace period must cover the hook, the worker shutdown
+timeout (`apisix.nginx.workerShutdownTimeout`) and the safety margin. The
+example gives the default 10-second hook, 240-second worker timeout and 5-second
+margin at least 255 seconds in total. Choose the timeout for your workload.
+
+A configured `lifecycle.preStop` takes precedence. If you retain a custom hook,
+you can retain its existing values and continue to manage its time budget.
+When opting in, the generated hook cannot affect Pods already running with a
+previous revision. Test a subsequent rollout to verify the new settings.
 
 ## Prerequisites
 
