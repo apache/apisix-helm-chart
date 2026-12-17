@@ -82,7 +82,6 @@ spec:
       {{- end }}
       terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
       containers:
-        {{- $useTraditionalYaml := and (eq (include "apisix.deployment.role" $) "traditional") (eq (include "apisix.deployment.configProvider" $) "yaml") }}
         - name: {{ .Chart.Name }}
           {{- with .Values.securityContext }}
           securityContext:
@@ -214,13 +213,13 @@ spec:
             {{- end }}
             {{- end }}
             {{- end }}
-            {{- if .Values.apisix.status.enabled }}
+            {{- if eq (include "apisix.status.enabled" $) "true" }}
             - name: status
               containerPort: {{ default 7085 .Values.apisix.status.port }}
               protocol: TCP
             {{- end}}
 
-          {{- if .Values.apisix.status.enabled }}
+          {{- if eq (include "apisix.status.enabled" $) "true" }}
           {{- $defaults := dict "startupProbe" (dict "httpGet" (dict "path" "/status" "port" "status") "failureThreshold" 60 "periodSeconds" 5 "timeoutSeconds" 2) "livenessProbe" (dict "httpGet" (dict "path" "/status" "port" "status") "periodSeconds" 10 "timeoutSeconds" 2 "failureThreshold" 3) "readinessProbe" (dict "httpGet" (dict "path" "/status/ready" "port" "status") "periodSeconds" 5 "timeoutSeconds" 2 "failureThreshold" 6) }}
           {{- $overrides := deepCopy .Values.apisix.status.probes -}}
           {{- range $name, $probe := $overrides -}}

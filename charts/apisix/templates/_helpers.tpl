@@ -613,6 +613,20 @@ GatewayProxy that does not exist.
 {{- end -}}
 
 {{/*
+Whether the chart should render the status listener and its default probes.
+A full custom config cannot receive the generated listener, so the default is
+kept disabled for that legacy path. Users can enable it explicitly when the
+custom config defines /status and /status/ready.
+*/}}
+{{- define "apisix.status.enabled" -}}
+{{- if kindIs "invalid" .Values.apisix.status.enabled -}}
+{{- not .Values.apisix.fullCustomConfig.enabled -}}
+{{- else -}}
+{{- .Values.apisix.status.enabled -}}
+{{- end -}}
+{{- end }}
+
+{{/*
 The deployment role APISIX runs with. mode "standalone" is file-driven
 standalone: rules come from the mounted apisix.yaml, which APISIX reads as a
 data plane with the yaml config provider. With the default traditional role on
