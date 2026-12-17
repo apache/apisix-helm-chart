@@ -141,8 +141,13 @@ Create the name of the service account to use
 */}}
 {{- define "apisix.serviceAccountName" -}}
 {{- if .Values.serviceAccount.create }}
+{{- $controllerEnabled := index .Values "ingress-controller" "enabled" -}}
+{{- $explicitName := .Values.serviceAccount.name | default "" -}}
+{{- if and $controllerEnabled (eq $explicitName .Release.Name) -}}
+{{- fail (printf "apisix.serviceAccount.name %q conflicts with the bundled ingress controller ServiceAccount %q; set a distinct name" $explicitName .Release.Name) -}}
+{{- end -}}
 {{- $name := include "apisix.fullname" (omit . "componentName" "componentRole") -}}
-{{- if and (index .Values "ingress-controller" "enabled") (eq $name .Release.Name) -}}
+{{- if and $controllerEnabled (eq $name .Release.Name) -}}
 {{- $name = printf "%s-gateway" ($name | trunc 55 | trimSuffix "-") -}}
 {{- end -}}
 {{- default $name .Values.serviceAccount.name }}
