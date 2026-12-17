@@ -10,15 +10,16 @@ This chart bootstraps all the components needed to run Apache APISIX on a Kubern
 
 ## Autoscaling metrics and behavior
 
-HPA utilization metrics require CPU and memory requests for every targeted
-resource. Enabling HPA without those requests now reports an actionable render
-error instead of creating an HPA that cannot compute utilization. Configure
-`autoscaling.metrics` to provide complete custom/external metrics instead; a
-non-empty list replaces the default utilization metrics. Custom metrics require
-a working metrics adapter. `autoscaling.behavior` configures v2 stabilization
-and scaling policies. DaemonSet workloads reject HPA, and replica bounds are
-validated. HPA owns replicas while enabled; the Deployment omits its replicas
-field. Metrics server and the chosen HPA API must exist in the target cluster.
+`autoscaling.metrics` replaces the built-in utilization targets when supplied
+as a non-empty list. Provide metrics in the format used by the configured HPA
+API version. Custom metrics need a working metrics adapter.
+`autoscaling.behavior` configures stabilization and scaling policies with
+`autoscaling.version: v2`.
+
+For utilization metrics, the target Pods need resource requests. Set them in
+the chart or through your cluster's admission policy, for example a namespace
+LimitRange. The chart keeps the existing CPU and memory utilization targets
+when custom metrics are omitted.
 
 ## Prerequisites
 
