@@ -79,6 +79,14 @@ deployment:
     tag: "2.2.0"
   # -- Set pod resource requests & limits
   resources: {}
+  # -- Additional volumes for the ingress controller pod
+  extraVolumes: []
+  # - name: tmp
+  #   emptyDir: {}
+  # -- Additional volume mounts for the manager container
+  extraVolumeMounts: []
+  # - name: tmp
+  #   mountPath: /tmp
 
   # -- Set adc sidecar container configuration
   adcContainer:
@@ -97,6 +105,10 @@ deployment:
       initialDelaySeconds: 5
       periodSeconds: 5
       timeoutSeconds: 10
+    # -- Additional volume mounts for the adc sidecar container
+    extraVolumeMounts: []
+    # - name: tmp
+    #   mountPath: /tmp
 
 config:
   logLevel: "info"
