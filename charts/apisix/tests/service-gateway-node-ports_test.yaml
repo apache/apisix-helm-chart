@@ -1,0 +1,253 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: Gateway Service node ports
+templates:
+  - service-gateway.yaml
+set:
+  apisix.ssl.enabled: true
+  apisix.proxyProtocol.listenHttpPort: 9081
+  apisix.proxyProtocol.listenHttpsPort: 9444
+tests:
+  - it: renders integer node ports for NodePort with fixed integers
+    set: &integerPorts
+      service.type: NodePort
+      service.http.nodePort: 30080
+      service.tls.nodePort: 30443
+      apisix.proxyProtocol.listenHttpNodePort: 30081
+      apisix.proxyProtocol.listenHttpsNodePort: 30444
+    asserts: &fixedNodePorts
+      - lengthEqual: {path: spec.ports, count: 4}
+      - equal:
+          path: spec.ports[?(@.name == "apisix-gateway")].nodePort
+          value: 30080
+      - equal:
+          path: spec.ports[?(@.name == "apisix-gateway-tls")].nodePort
+          value: 30443
+      - equal:
+          path: spec.ports[?(@.name == "apisix-gateway-pp")].nodePort
+          value: 30081
+      - equal:
+          path: spec.ports[?(@.name == "apisix-gateway-pp-tls")].nodePort
+          value: 30444
+
+  - it: renders integer node ports for LoadBalancer with fixed integers
+    set:
+      <<: *integerPorts
+      service.type: LoadBalancer
+    asserts: *fixedNodePorts
+
+  - it: omits node ports for ClusterIP with fixed integers
+    set:
+      <<: *integerPorts
+      service.type: ClusterIP
+    asserts: &allocatedOrOmittedPorts
+      - lengthEqual: {path: spec.ports, count: 4}
+      - contains: {path: spec.ports, content: {name: apisix-gateway}, any: true}
+      - contains: {path: spec.ports, content: {name: apisix-gateway-tls}, any: true}
+      - contains: {path: spec.ports, content: {name: apisix-gateway-pp}, any: true}
+      - contains: {path: spec.ports, content: {name: apisix-gateway-pp-tls}, any: true}
+      - notExists: {path: 'spec.ports[*].nodePort'}
+
+  - it: omits node ports for NodePort with unset ports
+    set: &unsetPorts
+      service.type: NodePort
+      service.http.nodePort: null
+      service.tls.nodePort: null
+      apisix.proxyProtocol.listenHttpNodePort: null
+      apisix.proxyProtocol.listenHttpsNodePort: null
+    asserts: *allocatedOrOmittedPorts
+
+  - it: omits node ports for LoadBalancer with unset ports
+    set:
+      <<: *unsetPorts
+      service.type: LoadBalancer
+    asserts: *allocatedOrOmittedPorts
+
+  - it: omits node ports for ClusterIP with unset ports
+    set:
+      <<: *unsetPorts
+      service.type: ClusterIP
+    asserts: *allocatedOrOmittedPorts
+
+  - it: omits node ports for NodePort with empty and zero ports
+    set: &emptyPorts
+      service.type: NodePort
+      service.http.nodePort: null
+      service.tls.nodePort: ""
+      apisix.proxyProtocol.listenHttpNodePort: 0
+      apisix.proxyProtocol.listenHttpsNodePort: ""
+    asserts: *allocatedOrOmittedPorts
+
+  - it: omits node ports for LoadBalancer with empty and zero ports
+    set:
+      <<: *emptyPorts
+      service.type: LoadBalancer
+    asserts: *allocatedOrOmittedPorts
+
+  - it: omits node ports for ClusterIP with empty and zero ports
+    set:
+      <<: *emptyPorts
+      service.type: ClusterIP
+    asserts: *allocatedOrOmittedPorts
+
+  - it: renders integer node ports for NodePort with numeric strings
+    set: &stringPorts
+      service.type: NodePort
+      service.http.nodePort: "30080"
+      service.tls.nodePort: "30443"
+      apisix.proxyProtocol.listenHttpNodePort: "30081"
+      apisix.proxyProtocol.listenHttpsNodePort: "30444"
+    asserts: *fixedNodePorts
+
+  - it: renders integer node ports for LoadBalancer with numeric strings
+    set:
+      <<: *stringPorts
+      service.type: LoadBalancer
+    asserts: *fixedNodePorts
+
+  - it: renders integer node ports for NodePort with padded decimal strings
+    set: &paddedPorts
+      service.type: NodePort
+      service.http.nodePort: " 030080 "
+      service.tls.nodePort: " 30443 "
+      apisix.proxyProtocol.listenHttpNodePort: " 30081 "
+      apisix.proxyProtocol.listenHttpsNodePort: "30444"
+    asserts: *fixedNodePorts
+
+  - it: renders integer node ports for LoadBalancer with padded decimal strings
+    set:
+      <<: *paddedPorts
+      service.type: LoadBalancer
+    asserts: *fixedNodePorts
+
+  - it: preserves YAML integer notation used by older NodePort releases
+    set: &legacyPorts
+      service.type: NodePort
+      service.http.nodePort: " 075123 "
+      service.tls.nodePort: "+30443"
+      apisix.proxyProtocol.listenHttpNodePort: "0x7581"
+      apisix.proxyProtocol.listenHttpsNodePort: "0b111011011101100"
+    asserts: &decodedLegacyPorts
+      - equal: {path: 'spec.ports[?(@.name == "apisix-gateway")].nodePort', value: 31315}
+      - equal: {path: 'spec.ports[?(@.name == "apisix-gateway-tls")].nodePort', value: 30443}
+      - equal: {path: 'spec.ports[?(@.name == "apisix-gateway-pp")].nodePort', value: 30081}
+      - equal: {path: 'spec.ports[?(@.name == "apisix-gateway-pp-tls")].nodePort', value: 30444}
+
+  - it: preserves legacy YAML ports when switching to LoadBalancer
+    release: {upgrade: true}
+    set:
+      <<: *legacyPorts
+      service.type: LoadBalancer
+    asserts: *decodedLegacyPorts
+
+  - it: omits legacy YAML ports when switching to ClusterIP
+    release: {upgrade: true}
+    set:
+      <<: *legacyPorts
+      service.type: ClusterIP
+    asserts: *allocatedOrOmittedPorts
+
+  - it: renders other whole-number YAML scalars as integer NodePorts
+    set:
+      service.type: NodePort
+      service.http.nodePort: "3.008e4"
+      service.tls.nodePort: "30_443"
+      apisix.proxyProtocol.listenHttpNodePort: "30081.0"
+      apisix.proxyProtocol.listenHttpsNodePort: "0o73354"
+    asserts: *fixedNodePorts
+
+  - it: keeps leading-zero LoadBalancer ports decimal even when all digits are octal
+    set: {service.type: LoadBalancer, service.http.nodePort: "030123"}
+    asserts:
+      - equal: {path: 'spec.ports[?(@.name == "apisix-gateway")].nodePort', value: 30123}
+
+  - it: prefers decimal through 65535 and falls back to the legacy octal port above it
+    set: {service.type: LoadBalancer, service.http.nodePort: "065535", service.tls.nodePort: "065536"}
+    asserts:
+      - equal: {path: 'spec.ports[?(@.name == "apisix-gateway")].nodePort', value: 65535}
+      - equal: {path: 'spec.ports[?(@.name == "apisix-gateway-tls")].nodePort', value: 27486}
+
+  - it: omits values skipped by the old NodePort template and YAML nulls
+    set:
+      service.type: NodePort
+      service.http.nodePort: false
+      service.tls.nodePort: []
+      apisix.proxyProtocol.listenHttpNodePort: {}
+      apisix.proxyProtocol.listenHttpsNodePort: "~"
+    asserts: *allocatedOrOmittedPorts
+
+  - it: rejects the text false as a NodePort
+    set: {service.type: NodePort, service.http.nodePort: "false"}
+    asserts:
+      - failedTemplate: {errorMessage: service.http.nodePort must be an integer}
+
+  - it: rejects fractional NodePort strings
+    set: {service.type: NodePort, service.http.nodePort: "30080.5"}
+    asserts:
+      - failedTemplate: {errorMessage: service.http.nodePort must be an integer}
+
+  - it: omits node ports for NodePort with blank strings and zeros
+    set: &blankPorts
+      service.type: NodePort
+      service.http.nodePort: "0"
+      service.tls.nodePort: "   "
+      apisix.proxyProtocol.listenHttpNodePort: 0
+      apisix.proxyProtocol.listenHttpsNodePort: ""
+    asserts: *allocatedOrOmittedPorts
+
+  - it: omits node ports for LoadBalancer with blank strings and zeros
+    set:
+      <<: *blankPorts
+      service.type: LoadBalancer
+    asserts: *allocatedOrOmittedPorts
+
+  - it: rejects a non-integer HTTP node port for NodePort
+    set: {service.type: NodePort, service.http.nodePort: abc}
+    asserts: &invalidHTTP
+      - failedTemplate: {errorMessage: service.http.nodePort must be an integer}
+
+  - it: rejects a non-integer HTTP node port for LoadBalancer
+    set: {service.type: LoadBalancer, service.http.nodePort: abc}
+    asserts: *invalidHTTP
+
+  - it: rejects a non-integer HTTP node port for ClusterIP
+    set: {service.type: ClusterIP, service.http.nodePort: abc}
+    asserts: *invalidHTTP
+
+  - it: rejects a non-integer TLS node port for NodePort
+    set: {service.type: NodePort, service.tls.nodePort: abc}
+    asserts: &invalidTLS
+      - failedTemplate: {errorMessage: service.tls.nodePort must be an integer}
+
+  - it: rejects a non-integer TLS node port for LoadBalancer
+    set: {service.type: LoadBalancer, service.tls.nodePort: abc}
+    asserts: *invalidTLS
+
+  - it: rejects a non-integer TLS node port for ClusterIP
+    set: {service.type: ClusterIP, service.tls.nodePort: abc}
+    asserts: *invalidTLS
+
+  - it: rejects a non-integer PROXY protocol HTTP node port for NodePort
+    set: {service.type: NodePort, apisix.proxyProtocol.listenHttpNodePort: abc}
+    asserts: &invalidProxyHTTP
+      - failedTemplate: {errorMessage: apisix.proxyProtocol.listenHttpNodePort must be an integer}
+
+  - it: rejects a non-integer PROXY protocol HTTP node port for LoadBalancer
+    set: {service.type: LoadBalancer, apisix.proxyProtocol.listenHttpNodePort: abc}
+    asserts: *invalidProxyHTTP
+
+  - it: rejects a non-integer PROXY protocol HTTP node port for ClusterIP
+    set: {service.type: ClusterIP, apisix.proxyProtocol.listenHttpNodePort: abc}
+    asserts: *invalidProxyHTTP
+
+  - it: rejects a non-integer PROXY protocol HTTPS node port for NodePort
+    set: {service.type: NodePort, apisix.proxyProtocol.listenHttpsNodePort: abc}
+    asserts: &invalidProxyHTTPS
+      - failedTemplate: {errorMessage: apisix.proxyProtocol.listenHttpsNodePort must be an integer}
+
+  - it: rejects a non-integer PROXY protocol HTTPS node port for LoadBalancer
+    set: {service.type: LoadBalancer, apisix.proxyProtocol.listenHttpsNodePort: abc}
+    asserts: *invalidProxyHTTPS
+
+  - it: rejects a non-integer PROXY protocol HTTPS node port for ClusterIP
+    set: {service.type: ClusterIP, apisix.proxyProtocol.listenHttpsNodePort: abc}
+    asserts: *invalidProxyHTTPS
