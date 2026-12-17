@@ -74,7 +74,9 @@ podDisruptionBudget:
   # for more details
   minAvailable: 90%
   # -- Set the maxUnavailable of podDisruptionBudget
-  maxUnavailable: null
+  maxUnavailable: 1
+  # -- Require exactly one budget field to be non-null. Clear the unused field explicitly.
+  strictValidation: false
 
 # -- Set pod resource requests & limits
 resources: {}

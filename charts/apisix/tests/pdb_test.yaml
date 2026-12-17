@@ -16,10 +16,31 @@ tests:
     set:
       podDisruptionBudget.maxUnavailable: 1
     asserts: *defaultBudget
-  - it: rejects an ambiguous custom budget with both fields set
+  - it: preserves an existing custom minimum when both fields appear in old values
     set:
       podDisruptionBudget.minAvailable: 80%
       podDisruptionBudget.maxUnavailable: 1
+    asserts:
+      - equal:
+          path: spec.minAvailable
+          value: 80%
+      - notExists:
+          path: spec.maxUnavailable
+  - it: keeps the old maximum fallback for a numeric zero minimum when both fields are present
+    set:
+      podDisruptionBudget.minAvailable: 0
+      podDisruptionBudget.maxUnavailable: 1
+    asserts:
+      - equal:
+          path: spec.maxUnavailable
+          value: 1
+      - notExists:
+          path: spec.minAvailable
+  - it: rejects both fields when strict validation is explicitly enabled
+    set:
+      podDisruptionBudget.minAvailable: 80%
+      podDisruptionBudget.maxUnavailable: 1
+      podDisruptionBudget.strictValidation: true
     asserts:
       - failedTemplate:
           errorPattern: 'requires exactly one'
@@ -36,6 +57,8 @@ tests:
   - it: keeps zero as a minimum available count
     set:
       podDisruptionBudget.minAvailable: 0
+      podDisruptionBudget.maxUnavailable: null
+      podDisruptionBudget.strictValidation: true
     asserts:
       - equal:
           path: spec.minAvailable

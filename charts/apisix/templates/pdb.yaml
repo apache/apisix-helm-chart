@@ -28,15 +28,17 @@ metadata:
   labels:
     {{- include "apisix.labels" . | nindent 4 }}
 spec:
-{{- $min := not (eq .Values.podDisruptionBudget.minAvailable nil) }}
-{{- $max := not (eq .Values.podDisruptionBudget.maxUnavailable nil) }}
+{{- $budget := .Values.podDisruptionBudget }}
+{{- $min := not (eq $budget.minAvailable nil) }}
+{{- $max := not (eq $budget.maxUnavailable nil) }}
 {{- $allowZero := get . "pdbAllowZero" | default false }}
-{{- $legacyDefaults := and $min $max (eq (toString .Values.podDisruptionBudget.minAvailable) "90%") (eq (toString .Values.podDisruptionBudget.maxUnavailable) "1") }}
-{{- $legacyZeroFallback := and (not $allowZero) $min $max (eq (toString .Values.podDisruptionBudget.minAvailable) "0") }}
-{{- if and (eq $min $max) (not $legacyDefaults) (not $legacyZeroFallback) }}
+{{- $legacyZeroFallback := and (not $allowZero) $min $max (eq (toString $budget.minAvailable) "0") }}
+{{- if or (not (or $min $max)) (and $budget.strictValidation $min $max) }}
 {{- fail "podDisruptionBudget requires exactly one of minAvailable and maxUnavailable (set the other to null)" }}
 {{- end }}
-{{- $value := ternary .Values.podDisruptionBudget.minAvailable .Values.podDisruptionBudget.maxUnavailable (or (and $min (not $legacyZeroFallback)) (and $min (not $max))) }}
+{{- /* Preserve the legacy truthiness check when both fields are present. */}}
+{{- $useMin := and $min (or (not $max) (not (empty $budget.minAvailable))) (not $legacyZeroFallback) }}
+{{- $value := ternary $budget.minAvailable $budget.maxUnavailable $useMin }}
 {{- if not (regexMatch "^[0-9]+%?$" (toString $value)) }}
 {{- fail "podDisruptionBudget must be a non-negative integer or percentage" }}
 {{- end }}
@@ -46,7 +48,7 @@ spec:
 {{- if not (hasSuffix "%" (toString $value)) }}
   {{- $value = int64 $value }}
 {{- end }}
-{{- if or (and $min (not $legacyZeroFallback)) (and $min (not $max)) }}
+{{- if $useMin }}
   minAvailable: {{ $value | toJson }}
 {{- else }}
   maxUnavailable: {{ $value | toJson }}
