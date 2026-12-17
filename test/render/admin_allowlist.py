@@ -67,4 +67,20 @@ assert "10.0.0.0/8" in allow and "fc00::/7" in allow
 docs = render({"apisix": {"admin": {"allow": {"ipList": ["0.0.0.0/0", "::/0"]}}}})
 assert config(docs)["deployment"]["admin"]["allow_admin"] == ["0.0.0.0/0", "::/0"]
 
+# A release created with the previous chart defaults keeps those effective
+# values when Helm reuses its stored values. This is the compatibility path.
+old_release_values = {
+    "apisix": {"admin": {"allow": {
+        "ipList": ["127.0.0.1/24"],
+        "ingressControllerExtraIpList": ["0.0.0.0/0", "::/0"],
+    }}},
+    "ingress-controller": {"enabled": True},
+}
+old_upgrade = config(render(old_release_values, release="upgrade-reuse"))["deployment"]["admin"]["allow_admin"]
+assert old_upgrade == ["127.0.0.1/24", "0.0.0.0/0", "::/0"], old_upgrade
+
+# A release that did not persist those fields adopts the safer chart defaults.
+new_upgrade = config(render({"ingress-controller": {"enabled": True}}, release="upgrade-defaults"))["deployment"]["admin"]["allow_admin"]
+assert new_upgrade == ["127.0.0.1/24", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"], new_upgrade
+
 print("admin_allowlist: passed")
