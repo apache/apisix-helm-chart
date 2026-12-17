@@ -70,6 +70,16 @@ tests:
           value: apache/apisix@sha256:398ded33cde36b60ca7f5dd58e8d8132b41afffaf7ac4bb72db8491fc316fe55
         template: deployment.yaml
 
+  - it: tolerates an older release without runtime volume values
+    set:
+      runtimeVolumes: null
+      etcd.enabled: false
+    asserts:
+      - notMatchRegex:
+          path: spec.template.spec.volumes[*].name
+          pattern: ^runtime-
+        template: deployment.yaml
+
   - it: preserves legacy explicit mounts without adding automatic runtime mounts
     values:
       - ../examples/security-values.yaml
