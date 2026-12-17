@@ -79,6 +79,16 @@ deployment:
     tag: "2.2.0"
   # -- Set pod resource requests & limits
   resources: {}
+  # extraEnvVars:
+  #   - name: TZ
+  #     value: "Europe/Berlin"
+  # -- Extra environment variables for the ingress controller (`manager`) container, rendered through `tpl`. POD_NAMESPACE, POD_NAME and ADC_SERVER_URL are set by the chart and can't be overridden here
+  extraEnvVars: []
+  # extraEnvFrom:
+  #   - secretRef:
+  #       name: ingress-controller-env
+  # -- Extra `envFrom` sources (ConfigMaps or Secrets) for the ingress controller (`manager`) container, rendered through `tpl`. Variables set in `env` take precedence over the same names from these sources
+  extraEnvFrom: []
 
   # -- Set adc sidecar container configuration
   adcContainer:
