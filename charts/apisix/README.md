@@ -21,11 +21,13 @@ Bundled etcd remains enabled with the verified `3.6.4-debian-12-r3`
 manifest digest. This version contains the pre-upgrade hook script used by the
 `12.0.18` dependency, and both the StatefulSet and hook Job use the same image.
 
-For an existing release that uses the chart defaults, the upgrade adopts this
-pinned image. For an existing release with a custom etcd repository or tag,
-keep that image only by setting its matching digest, or explicitly set
-`etcd.image.digest: ""` in the upgrade values. A digest takes precedence over
-its tag in the bundled dependency.
+For a new release, these defaults render the pinned image. During an upgrade,
+`--reset-then-reuse-values` or explicitly passing the new image values adopts the
+pin. Helm `--reuse-values` preserves the old chart's effective tag and digest,
+which can leave an old default such as `latest` in place. For an existing release
+with a custom etcd repository or tag, keep that image only by setting its
+matching digest, or explicitly set `etcd.image.digest: ""` in the upgrade values.
+A digest takes precedence over its tag in the bundled dependency.
 
 To use an externally managed cluster, set `etcd.enabled=false` and configure
 real `externalEtcd.host` endpoints and credentials. For an existing bundled
