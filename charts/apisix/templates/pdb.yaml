@@ -27,14 +27,15 @@ metadata:
   labels:
     {{- include "apisix.labels" . | nindent 4 }}
 spec:
-{{- $min := not (eq .Values.podDisruptionBudget.minAvailable nil) }}
-{{- $max := not (eq .Values.podDisruptionBudget.maxUnavailable nil) }}
-{{- /* Old chart defaults set both fields but rendered only minAvailable. */}}
-{{- $legacyDefaults := and $min $max (eq (toString .Values.podDisruptionBudget.minAvailable) "90%") (eq (toString .Values.podDisruptionBudget.maxUnavailable) "1") }}
-{{- if and (eq $min $max) (not $legacyDefaults) }}
+{{- $budget := .Values.podDisruptionBudget }}
+{{- $min := not (eq $budget.minAvailable nil) }}
+{{- $max := not (eq $budget.maxUnavailable nil) }}
+{{- if or (not (or $min $max)) (and $budget.strictValidation $min $max) }}
 {{- fail "podDisruptionBudget requires exactly one of minAvailable and maxUnavailable (set the other to null)" }}
 {{- end }}
-{{- $value := ternary .Values.podDisruptionBudget.minAvailable .Values.podDisruptionBudget.maxUnavailable $min }}
+{{- /* Preserve the legacy truthiness check when both fields are present. */}}
+{{- $useMin := and $min (or (not $max) (not (empty $budget.minAvailable))) }}
+{{- $value := ternary $budget.minAvailable $budget.maxUnavailable $useMin }}
 {{- if not (regexMatch "^[0-9]+%?$" (toString $value)) }}
 {{- fail "podDisruptionBudget must be a non-negative integer or percentage" }}
 {{- end }}
@@ -44,7 +45,7 @@ spec:
 {{- if not (hasSuffix "%" (toString $value)) }}
   {{- $value = int64 $value }}
 {{- end }}
-{{- if $min }}
+{{- if $useMin }}
   minAvailable: {{ $value | toJson }}
 {{- else }}
   maxUnavailable: {{ $value | toJson }}

@@ -10,17 +10,16 @@ This chart bootstraps all the components needed to run Apache APISIX on a Kubern
 
 ## Disruption budget values
 
-`podDisruptionBudget` requires exactly one non-null `minAvailable` or
-`maxUnavailable`. The existing default `minAvailable: 90%` is retained;
-`maxUnavailable` now defaults to null. For upgrades that retain the old defaults
-(`minAvailable: 90%` together with `maxUnavailable: 1`), the chart preserves the
-old behavior and emits only `minAvailable: 90%`. Other configurations specifying
-both fields fail rather than silently discarding one.
+The chart emits one field in the Kubernetes PodDisruptionBudget. For compatibility,
+when both values are set it keeps the existing selection: a non-empty `minAvailable` other than
+numeric zero takes precedence, otherwise `maxUnavailable` is used.
+The chart defaults still render `minAvailable: 90%`.
 
-If an existing release rendered `minAvailable` with both fields set, explicitly
-set `podDisruptionBudget.maxUnavailable: null` in the upgrade values to keep the
-effective minimum, including when using `--reuse-values`. To use maxUnavailable, explicitly clear
-minAvailable. Counts of zero are preserved; percentages remain strings.
+Set the unused field to `null` to select the intended budget explicitly. For
+example, set `maxUnavailable: null` to render `minAvailable: 0`, or set
+`minAvailable: null` to use `maxUnavailable`. Enable
+`podDisruptionBudget.strictValidation: true` to reject configurations with both
+fields set. Counts are rendered as integers and percentages as strings.
 A PDB only protects voluntary evictions and can block node drains when too few
 replicas are healthy. Choose budgets together with replica count and HPA minima;
 one control-plane replica with minAvailable 1 cannot be voluntarily evicted.
@@ -873,10 +872,11 @@ keyring.
 | nameOverride | string | `""` | String to partially override the chart fullname |
 | nodeSelector | object | `{}` | Node labels for Apache APISIX pod assignment |
 | podAnnotations | object | `{}` | Annotations to add to each pod |
-| podDisruptionBudget | object | `{"enabled":false,"maxUnavailable":null,"minAvailable":"90%"}` | See https://kubernetes.io/docs/tasks/run-application/configure-pdb/ for more details |
+| podDisruptionBudget | object | `{"enabled":false,"maxUnavailable":1,"minAvailable":"90%","strictValidation":false}` | See https://kubernetes.io/docs/tasks/run-application/configure-pdb/ for more details |
 | podDisruptionBudget.enabled | bool | `false` | Enable or disable podDisruptionBudget |
-| podDisruptionBudget.maxUnavailable | string | `nil` | Set the maxUnavailable of podDisruptionBudget |
+| podDisruptionBudget.maxUnavailable | int | `1` | Set the maxUnavailable of podDisruptionBudget |
 | podDisruptionBudget.minAvailable | string | `"90%"` | Set the `minAvailable` of podDisruptionBudget. You can specify only one of `maxUnavailable` and `minAvailable` in a single PodDisruptionBudget. See [Specifying a Disruption Budget for your Application](https://kubernetes.io/docs/tasks/run-application/configure-pdb/#specifying-a-poddisruptionbudget) for more details |
+| podDisruptionBudget.strictValidation | bool | `false` | Require exactly one budget field to be non-null. Clear the unused field explicitly. |
 | podLabels | object | `{}` | Labels to add to each pod |
 | podSecurityContext | object | `{}` | Set the securityContext for Apache APISIX pods |
 | priorityClassName | string | `""` | Set [priorityClassName](https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/#pod-priority) for Apache APISIX pods |
