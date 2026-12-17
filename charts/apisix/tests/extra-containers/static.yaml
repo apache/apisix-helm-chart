@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: Apache-2.0
+extraContainers:
+  - name: log-shipper
+    image: example.com/shipper:1.2.3
+    command: ["sh", "-c"]
+    args:
+      - |
+        echo 'ready'
+        exec tail -F /logs/access.log
+    env:
+      - name: STATIC_VALUE
+        value: "00123"
+    volumeMounts:
+      - name: logs
+        mountPath: /logs
+        readOnly: true
+    resources:
+      requests:
+        cpu: 10m
+        memory: 16Mi
+  - name: metrics
+    image: example.com/metrics:4.5.6
+extraVolumes:
+  - name: logs
+    emptyDir: {}

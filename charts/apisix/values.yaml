@@ -145,8 +145,14 @@ extraInitContainers: []
 #   image: busybox:1.28
 #   command: ['sh', '-c', "until nslookup myservice.$(cat /var/run/secrets/kubernetes.io/serviceaccount/namespace).svc.cluster.local; do echo waiting for myservice; sleep 2; done"]
 
-# -- Additional `containers`, See [Kubernetes containers](https://kubernetes.io/docs/concepts/containers/) for the detail.
+# -- Additional [Kubernetes containers](https://kubernetes.io/docs/concepts/containers/) to run alongside APISIX.
+# By default, Helm leaves expressions such as `{{ .JobName }}` unchanged.
 extraContainers: []
+
+# -- Set to `true` to evaluate `extraContainers` with Helm's `tpl` in the chart's root context.
+# A sidecar image can then use `{{ .Values.sidecarImage.repository }}:{{ .Values.sidecarImage.tag }}`.
+# With this option enabled, use `{{ "{{ .JobName }}" }}` to pass `{{ .JobName }}` literally.
+extraContainersTpl: false
 
 initContainer:
   # -- Init container image
