@@ -58,7 +58,7 @@ spec:
 
   {{- $publishService := $gp.publishService | default "" }}
   {{- $gatewayService := include "apisix.service.gatewayName" . }}
-  {{- if and (not $publishService) (not $gp.statusAddress) $gatewayService }}
+  {{- if and (ne $gp.publishServiceAuto false) (not $publishService) (not $gp.statusAddress) $gatewayService }}
   {{- $publishService = printf "%s/%s" .Release.Namespace $gatewayService }}
   {{- end }}
   {{- with $publishService }}

@@ -742,6 +742,8 @@ may follow it, so that data encrypted with them can still be decrypted.
 {{- if and $encryption.keyring (has (first $encryption.keyring) (include "apisix.dataEncryption.publicKeys" . | fromJsonArray)) -}}
 {{- fail "apisix.dataEncryption.keyring: the first key, which APISIX encrypts with, is one of the built-in keys of APISIX. They are public and do not protect the data. Put a new key first; you can keep the built-in keys after it to decrypt the data stored so far" -}}
 {{- end -}}
+{{- end -}}
+
 {{/* Keep GatewayProxy publication and the generated Gateway Service in sync. */}}
 {{- define "apisix.service.gatewayName" -}}
 {{- printf "%s-gateway" (include "apisix.fullname" .) -}}

@@ -17,8 +17,13 @@
 # limitations under the License.
 
 {{- if (.Values.ingress.enabled) -}}
+<<<<<<< HEAD
 {{- $root := .rootContext | default . -}}
 {{- $fullName := include "apisix.fullname" $root -}}
+=======
+{{- $fullName := include "apisix.fullname" . -}}
+{{- $gatewayService := include "apisix.service.gatewayName" . -}}
+>>>>>>> 8f80271 (fix(ingress): make gateway publication opt-out)
 {{- $svcPort := .Values.ingress.servicePort | default .Values.service.http.servicePort -}}
 {{- $serviceName := include "apisix.service.gatewayName" . -}}
 {{- if and .Values.ingress.className (not (semverCompare ">=1.18-0" .Capabilities.KubeVersion.GitVersion)) }}
@@ -67,12 +72,20 @@ spec:
             pathType: ImplementationSpecific
             backend:
               service:
+<<<<<<< HEAD
                 name: {{ $serviceName | quote }}
+=======
+                name: {{ $gatewayService }}
+>>>>>>> 8f80271 (fix(ingress): make gateway publication opt-out)
                 port:
                   number:  {{ $svcPort }}
             {{- else }}
             backend:
+<<<<<<< HEAD
               serviceName: {{ $serviceName | quote }}
+=======
+              serviceName: {{ $gatewayService }}
+>>>>>>> 8f80271 (fix(ingress): make gateway publication opt-out)
               servicePort: {{ $svcPort }}
             {{- end }}
           {{- end }}
