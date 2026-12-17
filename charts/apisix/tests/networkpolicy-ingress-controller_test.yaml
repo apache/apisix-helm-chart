@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: Bundled controller network isolation
+templates:
+  - networkpolicy-ingress-controller.yaml
+  - deployment.yaml
+  - configmap.yaml
+  - charts/etcd/templates/statefulset.yaml
+  - charts/ingress-controller/templates/deployment.yaml
+  - charts/ingress-controller/templates/configmap.yaml
+release:
+  name: demo
+set:
+  etcd.auth.token.enabled: false
+  ingress-controller.enabled: true
+tests:
+  - it: keeps controller connectivity unrestricted by this chart policy by default
+    template: networkpolicy-ingress-controller.yaml
+    asserts: &noPolicy
+      - hasDocuments:
+          count: 0
+  - it: renders without a policy when the old release lacks the policy map
+    set:
+      ingressControllerNetworkPolicy: null
+    template: networkpolicy-ingress-controller.yaml
+    asserts: *noPolicy
+  - it: skips the policy when the controller is disabled
+    set:
+      ingress-controller.enabled: false
+      ingressControllerNetworkPolicy.ingress.enabled: true
+    template: networkpolicy-ingress-controller.yaml
+    asserts: *noPolicy
+  - it: selects the controller manager Pods and excludes APISIX and etcd
+    set:
+      ingress-controller.nameOverride: controller-custom
+      ingressControllerNetworkPolicy.ingress.enabled: true
+      ingressControllerNetworkPolicy.ingress.rules: &rules
+        - ports: [{port: 8080, protocol: TCP}]
+    asserts:
+      - equal:
+          path: spec.podSelector.matchLabels
+          value: &controllerLabels
+            app.kubernetes.io/name: controller-custom
+            app.kubernetes.io/instance: demo
+        template: networkpolicy-ingress-controller.yaml
+      - isSubset:
+          path: spec.template.metadata.labels
+          content: *controllerLabels
+        template: charts/ingress-controller/templates/deployment.yaml
+      - notEqual:
+          path: spec.template.metadata.labels["app.kubernetes.io/name"]
+          value: controller-custom
+        template: deployment.yaml
+      - notEqual:
+          path: spec.template.metadata.labels["app.kubernetes.io/name"]
+          value: controller-custom
+        template: charts/etcd/templates/statefulset.yaml
+      - equal:
+          path: spec.ingress
+          value: *rules
+        template: networkpolicy-ingress-controller.yaml
+      - notExists:
+          path: spec.egress
+        template: networkpolicy-ingress-controller.yaml
+  - it: supports explicit egress isolation without adding ingress rules
+    set:
+      ingressControllerNetworkPolicy.egress.enabled: true
+      ingressControllerNetworkPolicy.egress.rules: []
+    template: networkpolicy-ingress-controller.yaml
+    asserts:
+      - equal:
+          path: spec.policyTypes
+          value: [Egress]
+      - equal:
+          path: spec.egress
+          value: []
+      - notExists:
+          path: spec.ingress

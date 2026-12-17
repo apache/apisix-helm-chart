@@ -14,8 +14,10 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 */}}
-{{- $policy := .Values.ingressControllerNetworkPolicy -}}
-{{- if and (index .Values "ingress-controller" "enabled") (or $policy.ingress.enabled $policy.egress.enabled) }}
+{{- $policy := .Values.ingressControllerNetworkPolicy | default dict -}}
+{{- $ingress := $policy.ingress | default dict -}}
+{{- $egress := $policy.egress | default dict -}}
+{{- if and (index .Values "ingress-controller" "enabled") (or $ingress.enabled $egress.enabled) }}
 
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -28,16 +30,16 @@ spec:
       {{- include "apisix-ingress-controller-manager.selectorLabels" (index .Subcharts "ingress-controller") | nindent 6 }}
 
   policyTypes:
-    {{- if $policy.ingress.enabled }}
+    {{- if $ingress.enabled }}
     - Ingress
     {{- end }}
-    {{- if $policy.egress.enabled }}
+    {{- if $egress.enabled }}
     - Egress
     {{- end }}
-  {{- if $policy.ingress.enabled }}
-  ingress: {{- $policy.ingress.rules | toYaml | nindent 4 }}
+  {{- if $ingress.enabled }}
+  ingress: {{- $ingress.rules | default list | toYaml | nindent 4 }}
   {{- end }}
-  {{- if $policy.egress.enabled }}
-  egress: {{- $policy.egress.rules | toYaml | nindent 4 }}
+  {{- if $egress.enabled }}
+  egress: {{- $egress.rules | default list | toYaml | nindent 4 }}
   {{- end }}
 {{- end }}
