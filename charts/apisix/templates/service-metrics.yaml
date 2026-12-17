@@ -19,7 +19,11 @@
 apiVersion: v1
 kind: Service
 metadata:
+<<<<<<< HEAD
   name: {{ include "apisix.service.metricsName" . | quote }}
+=======
+  name: {{ include "apisix.fullname" . }}-prometheus-metrics
+>>>>>>> 93a6cd4 (fix(apisix): keep ServiceMonitor targets in the release namespace)
   namespace: {{ .Release.Namespace }}
   labels:
     {{- include "apisix.labels" . | nindent 4 }}
