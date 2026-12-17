@@ -43,24 +43,18 @@ podAnnotations: {}
 # -- Labels to add to each pod
 podLabels: {}
 # -- Set the securityContext for Apache APISIX pods
-podSecurityContext:
-  fsGroup: 636
-  fsGroupChangePolicy: OnRootMismatch
-  runAsNonRoot: true
-  runAsUser: 636
-  runAsGroup: 636
-  seccompProfile:
-    type: RuntimeDefault
+podSecurityContext: {}
+  # fsGroup: 2000
 # -- Number of seconds Kubernetes waits for Apache APISIX to terminate gracefully
 terminationGracePeriodSeconds: 30
 # -- Set the securityContext for Apache APISIX container
-securityContext:
-  allowPrivilegeEscalation: false
-  capabilities:
-    drop:
-      - ALL
-  readOnlyRootFilesystem: true
-  runAsNonRoot: true
+securityContext: {}
+  # capabilities:
+  #   drop:
+  #   - ALL
+  # readOnlyRootFilesystem: true
+  # runAsNonRoot: true
+  # runAsUser: 636
 
 # -- Lifecycle hooks for the Apache APISIX container
 lifecycle:
@@ -154,6 +148,10 @@ extraVolumeMounts: []
 #   mountPath: /usr/share/extras
 #   readOnly: true
 
+# -- Enable emptyDir mounts and the init container used by the read-only root filesystem profile
+runtimeVolumes:
+  enabled: false
+
 # -- Additional `initContainers`, See [Kubernetes initContainers](https://kubernetes.io/docs/concepts/workloads/pods/init-containers/) for the detail.
 extraInitContainers: []
 # - name: init-myservice
@@ -177,15 +175,15 @@ initContainer:
     #   cpu: 100m
     #   memory: 32Mi
   # -- Container security context for wait-etcd. Empty by default to inherit applicable podSecurityContext settings.
-  securityContext:
-    allowPrivilegeEscalation: false
-    capabilities:
-      drop:
-        - ALL
-    readOnlyRootFilesystem: true
-    runAsNonRoot: true
-    runAsUser: 636
-    runAsGroup: 636
+  securityContext: {}
+    # allowPrivilegeEscalation: false
+    # capabilities:
+    #   drop:
+    #     - ALL
+    # readOnlyRootFilesystem: true
+    # runAsNonRoot: true
+    # runAsUser: 636
+    # runAsGroup: 636
 
 autoscaling:
   # -- Enable HorizontalPodAutoscaler for APISIX (only when useDaemonSet is false)
@@ -209,8 +207,8 @@ fullnameOverride: ""
 serviceAccount:
   # -- Whether a ServiceAccount should be created for the APISIX pods
   create: false
-  # -- Whether to mount the ServiceAccount token into APISIX pods
-  automountServiceAccountToken: false
+  # -- Whether to mount the ServiceAccount token into APISIX pods. Leave null to preserve Kubernetes and admission defaults.
+  automountServiceAccountToken: null
   # -- Annotations to add to the ServiceAccount
   annotations: {}
   # -- Name of the ServiceAccount to use. If not set and create is true, a name is generated from the chart fullname
