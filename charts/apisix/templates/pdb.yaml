@@ -38,11 +38,11 @@ spec:
 {{- if not (regexMatch "^[0-9]+%?$" (toString $value)) }}
 {{- fail "podDisruptionBudget must be a non-negative integer or percentage" }}
 {{- end }}
-{{- if and (kindIs "string" $value) (not (hasSuffix "%" $value)) }}
-{{- fail "podDisruptionBudget string values must be percentages; use an integer for counts" }}
-{{- end }}
 {{- if and (hasSuffix "%" (toString $value)) (gt (trimSuffix "%" (toString $value) | int) 100) }}
 {{- fail "podDisruptionBudget percentages must be at most 100%" }}
+{{- end }}
+{{- if not (hasSuffix "%" (toString $value)) }}
+  {{- $value = int64 $value }}
 {{- end }}
 {{- if $min }}
   minAvailable: {{ $value | toJson }}

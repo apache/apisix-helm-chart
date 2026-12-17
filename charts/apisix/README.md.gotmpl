@@ -17,8 +17,9 @@ This chart bootstraps all the components needed to run Apache APISIX on a Kubern
 old behavior and emits only `minAvailable: 90%`. Other configurations specifying
 both fields fail rather than silently discarding one.
 
-When updating an old values file, remove `maxUnavailable` or set it to `null` to
-keep minAvailable. To use maxUnavailable, explicitly clear
+If an existing release rendered `minAvailable` with both fields set, explicitly
+set `podDisruptionBudget.maxUnavailable: null` in the upgrade values to keep the
+effective minimum, including when using `--reuse-values`. To use maxUnavailable, explicitly clear
 minAvailable. Counts of zero are preserved; percentages remain strings.
 A PDB only protects voluntary evictions and can block node drains when too few
 replicas are healthy. Choose budgets together with replica count and HPA minima;
