@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: APISIX graceful shutdown
+templates:
+  - deployment.yaml
+  - configmap.yaml
+set:
+  etcd.auth.token.enabled: false
+tests:
+  - it: preserves the existing default hook and grace period
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.terminationGracePeriodSeconds
+          value: 30
+      - equal:
+          path: spec.template.spec.containers[0].lifecycle.preStop.exec.command
+          value: [/bin/sh, -c, sleep 30]
+  - it: adds the endpoint drain hook after opt-in
+    template: deployment.yaml
+    set:
+      gracefulShutdown.enabled: true
+      lifecycle.preStop: null
+      terminationGracePeriodSeconds: 300
+    asserts:
+      - equal:
+          path: spec.template.spec.terminationGracePeriodSeconds
+          value: 300
+      - equal:
+          path: spec.template.spec.containers[0].lifecycle.preStop.exec.command
+          value: [/bin/sh, -c, sleep 10]
+  - it: keeps a legacy custom hook and short grace period unchanged
+    template: deployment.yaml
+    set:
+      terminationGracePeriodSeconds: 30
+      lifecycle:
+        preStop: {exec: {command: [sleep, '30']}}
+    asserts:
+      - equal:
+          path: spec.template.spec.terminationGracePeriodSeconds
+          value: 30
+      - equal:
+          path: spec.template.spec.containers[0].lifecycle.preStop.exec.command
+          value: [sleep, '30']
+  - it: preserves postStart with an explicit custom preStop
+    template: deployment.yaml
+    set:
+      lifecycle:
+        preStop: {exec: {command: ['true']}}
+        postStart: {exec: {command: ['true']}}
+      terminationGracePeriodSeconds: 30
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].lifecycle.postStart.exec.command
+          value: ['true']
+      - equal:
+          path: spec.template.spec.containers[0].lifecycle.preStop.exec.command
+          value: ['true']
+  - it: disables the automatic hook without removing custom lifecycle fields
+    template: deployment.yaml
+    set:
+      gracefulShutdown.enabled: false
+      lifecycle.preStop: null
+      lifecycle.postStart: {exec: {command: ['true']}}
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].lifecycle.preStop
+      - equal:
+          path: spec.template.spec.containers[0].lifecycle.postStart.exec.command
+          value: ['true']
+  - it: rejects an automatic budget shorter than the drain and worker timeout
+    template: deployment.yaml
+    set:
+      gracefulShutdown.enabled: true
+      lifecycle.preStop: null
+      terminationGracePeriodSeconds: 30
+    asserts:
+      - failedTemplate:
+          errorPattern: 'at least 255'
+  - it: rejects negative automatic shutdown values
+    template: deployment.yaml
+    set:
+      gracefulShutdown.enabled: true
+      lifecycle.preStop: null
+      gracefulShutdown.preStopSeconds: -1
+    asserts:
+      - failedTemplate:
+          errorPattern: 'preStopSeconds must be non-negative'
+  - it: keeps zero values for the endpoint delay and safety margin
+    template: deployment.yaml
+    set:
+      lifecycle.preStop: null
+      gracefulShutdown.enabled: true
+      gracefulShutdown.preStopSeconds: 0
+      gracefulShutdown.safetyMarginSeconds: 0
+      apisix.nginx.workerShutdownTimeout: 2s
+      terminationGracePeriodSeconds: 2
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].lifecycle.preStop.exec.command
+          value: [/bin/sh, -c, sleep 0]
