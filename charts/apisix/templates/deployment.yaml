@@ -335,7 +335,14 @@ spec:
           name: apisix-admin
         {{- end }}
         - configMap:
-            name: {{ .Values.apisix.fullCustomConfig.existingConfigMap | default (include "apisix.fullname" .) }}
+            {{- if and .Values.apisix.fullCustomConfig.enabled .Values.apisix.fullCustomConfig.existingConfigMap }}
+            name: {{ .Values.apisix.fullCustomConfig.existingConfigMap | quote }}
+            items:
+              - key: config.yaml
+                path: config.yaml
+            {{- else }}
+            name: {{ include "apisix.fullname" . }}
+            {{- end }}
           name: apisix-config
         {{- if and .Values.apisix.ssl.enabled .Values.apisix.ssl.existingCASecret }}
         - secret:

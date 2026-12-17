@@ -143,10 +143,13 @@ source: the existing templated `config` map, a literal `configString`, or an
 ConfigMap no unused runtime ConfigMap is generated; set `revision` to trigger a
 rollout when it changes.
 
-Publicly known default Admin keys are rejected for both `config` and literal
-`configString`. An external ConfigMap is checked when Helm can read it; offline
-renderers cannot inspect external objects, so its owner must validate it before
-applying the release.
+Helm checks an external ConfigMap that `lookup` returns for a non-empty
+`config.yaml` and publicly known default Admin keys. An empty lookup result can
+mean the object is missing or the render is offline. In either case the chart
+renders the required volume reference, and Kubernetes requires the `config.yaml`
+key before starting the Pod. An offline renderer must validate the contents
+separately. After changing `config.yaml`, change `revision` in the same release
+values to replace the Pods, which mount the file using `subPath`.
 
 Full configuration replaces generated APISIX settings; the operator owns the
 role, Admin keys/env references, listeners, status and CA paths. Deployment
