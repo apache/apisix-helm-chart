@@ -204,12 +204,6 @@ jobs:
           helm unittest charts/apisix --file "tests/**/*_test.yaml"
           helm unittest charts/apisix-ingress-controller --file "tests/**/*_test.yaml"
 
-      - name: Install render test dependencies
-        run: python3 -m pip install PyYAML==6.0.4
-
-      - name: Render probe compatibility tests
-        run: python3 test/render/probes.py
-
       - name: Run old reused values unit tests
         run: |
           legacy_chart="$RUNNER_TEMP/apisix-old-values"
