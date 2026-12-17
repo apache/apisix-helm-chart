@@ -38,4 +38,22 @@ for release, enabled, name in [("apisix", True, None), ("apisix", False, None),
                         ("apisix" if release == "apisix" else "prod-apisix"))
     assert workload["spec"]["template"]["spec"]["serviceAccountName"] == expected
     assert expected in accounts
+    if enabled:
+        controller_subjects = [
+            subject["name"]
+            for doc in docs
+            if doc["kind"] in {"RoleBinding", "ClusterRoleBinding"}
+            and "apisix-ingress" in doc["metadata"]["name"]
+            for subject in doc.get("subjects", [])
+            if subject.get("kind") == "ServiceAccount"
+        ]
+        assert controller_subjects == [release] * len(controller_subjects), controller_subjects
+        assert expected != release
+collision = subprocess.run(
+    ["helm", "template", "apisix", str(chart), "--namespace", "gateway",
+     "--set", "etcd.auth.token.enabled=false", "--set", "serviceAccount.create=true",
+     "--set", "ingress-controller.enabled=true", "--set", "serviceAccount.name=apisix"],
+    capture_output=True, text=True)
+assert collision.returncode != 0
+assert "conflicts with the bundled ingress controller ServiceAccount" in collision.stderr
 print("serviceaccount_ownership: passed")
