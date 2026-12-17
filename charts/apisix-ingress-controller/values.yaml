@@ -28,7 +28,7 @@ serviceAccount:
   create: true
   # -- Annotations to add to the ServiceAccount
   annotations: {}
-  # -- Name of the ServiceAccount to use. If not set and create is true, defaults to the release name.
+  # -- Name of the ServiceAccount to use. Defaults to the release name when `serviceAccount.create` is true. When false, you must specify an existing account name, even for `default`.
   name: ""
 
 # -- Override default labels assigned to Apache APISIX ingress controller resource

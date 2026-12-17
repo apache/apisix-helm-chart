@@ -47,9 +47,9 @@ or an empty string to use an existing account.
 {{- if kindIs "invalid" . -}}
 true
 {{- else if not (kindIs "map" .) -}}
-{{- fail "serviceAccount must be a map. Set serviceAccount.create=false to disable creation." -}}
+{{- fail "serviceAccount must be a map. To use an existing account, set serviceAccount.create=false and specify serviceAccount.name." -}}
 {{- else if and (hasKey . "create") (not (kindIs "bool" .create)) -}}
-{{- fail "serviceAccount.create must be a boolean. For an existing account, use --set serviceAccount.create=false." -}}
+{{- fail "serviceAccount.create must be a boolean. To use an existing account, set serviceAccount.create=false and specify serviceAccount.name." -}}
 {{- else if dig "create" true . -}}
 true
 {{- end -}}
@@ -67,7 +67,7 @@ true
 {{- else if $create -}}
 {{- .Release.Name -}}
 {{- else -}}
-{{- "default" -}}
+{{- fail "serviceAccount.name is required when serviceAccount.create is false" -}}
 {{- end -}}
 {{- end }}
 
