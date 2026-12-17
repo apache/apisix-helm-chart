@@ -49,6 +49,22 @@ helm upgrade [RELEASE_NAME] [CHART] --install
 
 _See [helm upgrade](https://helm.sh/docs/helm/helm_upgrade/) for command documentation._
 
+### Switching to an existing ServiceAccount
+
+To keep the ServiceAccount managed by this release, leave `serviceAccount.create` set to
+`true` (the default). Switching it to `false` during an upgrade can cause Helm to delete
+that account even if `serviceAccount.name` still refers to it, preventing new Pods from starting.
+
+Before switching, create a dedicated ServiceAccount with a different name in the release
+namespace. Other workloads sharing the account would inherit the controller's RBAC permissions.
+Then use the new account's name in your upgrade values.
+
+```yaml
+serviceAccount:
+  create: false
+  name: existing-apisix-ingress-controller
+```
+
 ### adc 0.33.1 in 1.5.2
 
 Chart 1.5.2 upgrades the adc sidecar from 0.27.1 to 0.33.1. With the `apisix` provider, the
@@ -207,6 +223,9 @@ The same for container level, you need to set:
 | podDisruptionBudget.enabled | bool | `false` | Enable or disable podDisruptionBudget |
 | podDisruptionBudget.maxUnavailable | int | `1` | Set the maxUnavailable of podDisruptionBudget |
 | podDisruptionBudget.minAvailable | string | `"90%"` | Set the `minAvailable` of podDisruptionBudget. You can specify only one of `maxUnavailable` and `minAvailable` in a single PodDisruptionBudget. See [Specifying a Disruption Budget for your Application](https://kubernetes.io/docs/tasks/run-application/configure-pdb/#specifying-a-poddisruptionbudget) for more details |
+| serviceAccount.annotations | object | `{}` | Annotations to add to the ServiceAccount |
+| serviceAccount.create | bool | `true` | Whether a ServiceAccount should be created for the ingress controller |
+| serviceAccount.name | string | `""` | Name of the ServiceAccount to use. Defaults to the release name when `serviceAccount.create` is true. When false, you must specify an existing account name, even for `default`. |
 | serviceMonitor.annotations | object | `{}` | @param serviceMonitor.annotations ServiceMonitor annotations |
 | serviceMonitor.enabled | bool | `false` | Enable or disable ServiceMonitor |
 | serviceMonitor.interval | string | `"15s"` | @param serviceMonitor.interval Interval at which metrics should be scraped |
