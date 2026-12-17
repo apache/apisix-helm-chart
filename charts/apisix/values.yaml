@@ -121,6 +121,15 @@ timezone: ""
 #         key: KEY
 extraEnvVars: []
 
+# -- Ordered list of Kubernetes `envFrom` sources (ConfigMaps or Secrets) for the APISIX container. Explicit `extraEnvVars` take precedence over imported variables.
+extraEnvFrom: []
+# - configMapRef:
+#     name: apisix-settings
+# - prefix: APP_
+#   secretRef:
+#     name: apisix-secrets
+#     optional: true
+
 # -- Update strategy of the workload (Deployment or DaemonSet), e.g. `type: RollingUpdate`
 updateStrategy: {}
   # type: RollingUpdate
