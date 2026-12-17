@@ -65,13 +65,35 @@ for provider in ("etcd", "yaml"):
     assert c["readinessProbe"]["httpGet"]["path"] == "/status/ready"
     assert c["startupProbe"]["httpGet"]["path"] == "/status"
     assert config(docs)["apisix"]["status"]["port"] == 17085
-for role in ("control_plane", "data_plane"):
+for role in ("traditional", "control_plane", "data_plane"):
     docs = render({"apisix": {"deployment": {"role": role}}})
-    assert objects(docs, "Deployment")[0]["spec"]["template"]["spec"]["containers"][0]["livenessProbe"]
+    c = objects(docs, "Deployment")[0]["spec"]["template"]["spec"]["containers"][0]
+    assert {probe for probe in ("startupProbe", "livenessProbe", "readinessProbe") if probe in c} == {"startupProbe", "livenessProbe", "readinessProbe"}
+    assert c["startupProbe"]["httpGet"]["port"] == "status"
+    assert c["livenessProbe"]["httpGet"]["path"] == "/status"
+    assert c["readinessProbe"]["httpGet"]["path"] == "/status/ready"
 docs = render({"apisix": {"status": {"enabled": False}}})
 c = objects(docs, "Deployment")[0]["spec"]["template"]["spec"]["containers"][0]
 assert "startupProbe" not in c and "status" not in config(docs)["apisix"]
 assert all(p["name"] != "status" for p in c["ports"])
+
+# A full custom config owns its status listener. The null default must not add
+# probes that target a listener the chart did not render.
+docs = render({"apisix": {"fullCustomConfig": {"enabled": True, "config": {
+    "deployment": {"role": "traditional", "role_traditional": {"config_provider": "etcd"}}
+}}}})
+c = objects(docs, "Deployment")[0]["spec"]["template"]["spec"]["containers"][0]
+assert not any(p["name"] == "status" for p in c["ports"])
+assert not any(name in c for name in ("startupProbe", "livenessProbe", "readinessProbe"))
+# Explicitly enabling probes remains available for a custom config that supplies
+# the corresponding status listener itself.
+docs = render({"apisix": {"fullCustomConfig": {"enabled": True, "config": {
+    "apisix": {"status": {"ip": "0.0.0.0", "port": 7085}},
+    "deployment": {"role": "traditional", "role_traditional": {"config_provider": "etcd"}}
+}}, "status": {"enabled": True}}})
+c = objects(docs, "Deployment")[0]["spec"]["template"]["spec"]["containers"][0]
+assert any(p["name"] == "status" for p in c["ports"])
+assert c["readinessProbe"]["httpGet"]["path"] == "/status/ready"
 
 for handler, action in (("tcpSocket", {"port": 9080}), ("exec", {"command": ["true"]}),
                         ("grpc", {"port": 9000})):

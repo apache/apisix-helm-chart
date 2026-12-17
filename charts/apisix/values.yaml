@@ -861,8 +861,8 @@ apisix:
               path: "mount-path"
 
   status:
-    # -- Enable the APISIX status endpoint used by Kubernetes probes
-    enabled: true
+    # -- Enable the APISIX status endpoint used by Kubernetes probes. Null keeps it enabled for generated config and disabled for fullCustomConfig.
+    enabled: null
     # -- Probe overrides; null disables an individual probe. Requires a matching listener in fullCustomConfig.
     probes: {}
     # -- The IP address on which the status endpoint (`/status`, `/status/ready`) listens

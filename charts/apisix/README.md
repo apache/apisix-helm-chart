@@ -10,17 +10,27 @@ This chart bootstraps all the components needed to run Apache APISIX on a Kubern
 
 ## Health probes
 
-The status listener is enabled on the Pod IP in every deployment role. Startup
+The status listener is enabled on the Pod IP in every generated deployment role. Startup
 and liveness use `/status`; readiness uses `/status/ready`, so a temporary etcd
 outage does not itself trigger a liveness restart. `apisix.status.port` configures
 both the listener and the named container port. No Service exposes this listener.
-Set `apisix.status.enabled=false` to omit the listener port and default probes.
+Set `apisix.status.enabled: false` to omit the listener port and default probes.
+The null default keeps this behavior for generated configuration and automatically
+omits the listener and probes when `apisix.fullCustomConfig.enabled` is true.
+Set it to true only when the custom configuration defines matching `/status` and
+`/status/ready` handlers.
 Use `apisix.status.probes` to override individual Kubernetes probe fields (or set
 a probe to null). Specifying a different handler (`tcpSocket`, `exec` or `grpc`)
-replaces the default HTTP handler; multiple handlers are rejected. The gRPC
+replaces the default HTTP handler. Multiple handlers are rejected. The gRPC
 handler requires Kubernetes 1.27+. Startup probes require Kubernetes 1.16+.
-Full custom configurations must provide the matching status
-listener themselves, or disable these probes.
+
+Existing releases that use generated configuration receive the status listener and the three
+probes on upgrade. The readiness condition changes from the previous TCP check to
+`/status/ready`, which remains `503` until APISIX has loaded its configuration and discovery
+backends are ready. Roll out with the normal Helm timeout and verify the endpoint before
+shortening the timeout or changing the probe overrides. `fullCustomConfig` releases keep the
+listener and probes disabled when `apisix.status.enabled` is null, preserving ownership of their
+custom listener configuration.
 
 ## Prerequisites
 
@@ -769,7 +779,7 @@ keyring.
 | apisix.ssl.sslCiphers | string | `"ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:DHE-RSA-AES128-GCM-SHA256:DHE-RSA-AES256-GCM-SHA384:DHE-RSA-CHACHA20-POLY1305:ECDHE-ECDSA-AES128-SHA256:ECDHE-RSA-AES128-SHA256:ECDHE-ECDSA-AES128-SHA:ECDHE-RSA-AES128-SHA:ECDHE-ECDSA-AES256-SHA384:ECDHE-RSA-AES256-SHA384:ECDHE-ECDSA-AES256-SHA:ECDHE-RSA-AES256-SHA:DHE-RSA-AES128-SHA256:DHE-RSA-AES256-SHA256:AES128-GCM-SHA256:AES256-GCM-SHA384:AES128-SHA256:AES256-SHA256:AES128-SHA:AES256-SHA:DES-CBC3-SHA"` | TLS ciphers allowed to use. |
 | apisix.ssl.sslProtocols | string | `"TLSv1.2 TLSv1.3"` | TLS protocols allowed to use. |
 | apisix.ssl.sslSessionTickets | bool | `false` | Enable or disable TLS session tickets. Disabled by default because session tickets defeat Perfect Forward Secrecy (see https://github.com/mozilla/server-side-tls/issues/135) |
-| apisix.status.enabled | bool | `true` | Enable the APISIX status endpoint used by Kubernetes probes |
+| apisix.status.enabled | string | `nil` | Enable the APISIX status endpoint used by Kubernetes probes. Null keeps it enabled for generated config and disabled for fullCustomConfig. |
 | apisix.status.ip | string | `"0.0.0.0"` | The IP address on which the status endpoint (`/status`, `/status/ready`) listens |
 | apisix.status.port | int | `7085` | The port on which the status endpoint listens |
 | apisix.status.probes | object | `{}` | Probe overrides; null disables an individual probe. Requires a matching listener in fullCustomConfig. |
