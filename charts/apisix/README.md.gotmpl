@@ -136,24 +136,25 @@ The bundled ingress integration derives the Admin Service and `publishService` f
 
 ## Independent etcd CA trust
 
-For server-authenticated etcd TLS configure `etcd.auth.tls.enabled=true`,
-`caSecret` and `caFilename`, plus HTTPS external endpoints. This does not require
-`apisix.ssl.enabled`. Client certificates remain separately optional for mTLS.
+## Use an etcd CA without enabling gateway HTTPS
 
-APISIX has one shared nginx trust bundle. At container startup the chart combines
-the image's system CA store, the etcd CA and any enabled existing APISIX upstream
-CA into `/tmp/apisix-etcd-ca-bundle.pem`. This preserves simultaneous upstream
-trust instead of silently replacing it with the etcd CA. `includeSystemCA=false`
-opts out of system roots; custom images can set `systemCAPath` explicitly.
-This trust is global, so each bundled CA can authenticate other outbound TLS
-connections too. A raw full custom config must reference this bundle itself.
+For server-authenticated etcd TLS, set `etcd.auth.tls.enabled=true`, `caSecret`
+and `caFilename`, and use HTTPS for external endpoints. Gateway HTTPS can stay
+disabled. Client certificates are configured separately for mTLS.
 
-The Secret uses a directory mount. Rotate it with an explicit Pod rollout to
-rebuild the bundle and reload nginx trust; projection alone does not reload
-APISIX TLS state. `/tmp` must be writable; the secure workload defaults supply
-an emptyDir for read-only root filesystems. Keep PEM files newline-terminated.
-The generated command retains standalone symlink initialization and delegates
-to the official image entrypoint.
+APISIX uses a shared trust bundle for etcd and other outbound TLS connections.
+The chart adds the etcd CA to the existing APISIX CA when
+`apisix.ssl.existingCASecret` is active. Otherwise it retains the image's system
+roots by default. `etcd.auth.tls.includeSystemCA` explicitly controls whether to
+include the system roots, and `systemCAPath` selects their location in custom
+images. For `apisix.fullCustomConfig`, set `apisix.ssl.ssl_trusted_certificate`
+to `/var/run/apisix-etcd-ca/bundle.pem` in the supplied configuration.
+
+The entrypoint builds the bundle on a writable `emptyDir` at Pod startup. After
+updating the CA Secret, restart the APISIX workload to rebuild the bundle. For a
+CA rollover, put both CAs in the Secret and roll the Pods before rotating the
+etcd server certificate. Remove the old CA and roll the Pods again after all
+servers use the new certificate.
 
 ## Prerequisites
 
