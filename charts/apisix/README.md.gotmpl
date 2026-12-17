@@ -140,7 +140,10 @@ The default APISIX and bundled etcd images use immutable multi-architecture
 manifest digests. The etcd image is 3.6.4, matching the 12.0.18 dependency's
 pre-upgrade hook. When changing a repository or tag, also set its matching
 digest, or explicitly clear the digest to select by tag. Mirror both manifests
-and layers when using a private registry.
+and layers when using a private registry. The bundled etcd dependency validates
+its image repository. If a private etcd mirror is not recognized by that
+dependency, set `global.security.allowInsecureImages: true` together with the
+mirror settings.
 
 Bundled etcd remains enabled to preserve existing installations. To use an
 externally managed cluster set `etcd.enabled=false`, configure real

@@ -77,5 +77,18 @@ assert not objects(docs, "StatefulSet")
 assert config(docs)["deployment"]["etcd"]["host"] == ["http://etcd.storage.svc:2379"]
 docs = render({"image": {"digest": "", "tag": "custom"}})
 assert objects(docs, "Deployment")[0]["spec"]["template"]["spec"]["containers"][0]["image"] == "apache/apisix:custom"
+docs = render({
+    "global": {"security": {"allowInsecureImages": True}},
+    "etcd": {
+        "image": {
+            "repository": "registry.example/etcd",
+            "tag": "3.6.4",
+            "digest": "",
+        }
+    },
+})
+etcd = objects(docs, "StatefulSet")[0]
+etcd_container = next(c for c in etcd["spec"]["template"]["spec"]["containers"] if c["name"] == "etcd")
+assert etcd_container["image"] == "docker.io/registry.example/etcd:3.6.4"
 
 print("images: passed")
