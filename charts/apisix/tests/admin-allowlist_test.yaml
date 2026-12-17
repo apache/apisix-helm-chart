@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: APISIX Admin API source networks
+templates:
+  - configmap.yaml
+set:
+  etcd.auth.token.enabled: false
+tests:
+  - it: limits the default without a controller to the previous loopback range
+    asserts:
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: 'allow_admin:[^\n]*\n +\- "127\.0\.0\.1/24"\n +admin_listen:'
+  - it: restricts an explicitly empty base allowlist to loopback
+    set:
+      apisix.admin.allow.ipList: []
+    asserts:
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: 'allow_admin:[^\n]*\n +\- "127\.0\.0\.1/32"\n +\- "::1/128"\n +admin_listen:'
+  - it: renders the controller list when an upgrade adopts the new defaults
+    set:
+      ingress-controller.enabled: true
+    asserts:
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: 'allow_admin:[^\n]*\n +\- "127\.0\.0\.1/24"\n +\- "10\.0\.0\.0/8"\n +\- "172\.16\.0\.0/12"\n +\- "192\.168\.0\.0/16"\n +\- "fc00::/7"\n +admin_listen:'
+  - it: respects the previous effective CIDRs passed through by a reuse-values upgrade
+    set:
+      ingress-controller.enabled: true
+      apisix.admin.allow.ipList: [127.0.0.1/24]
+      apisix.admin.allow.ingressControllerExtraIpList: [0.0.0.0/0, '::/0']
+    asserts:
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: 'allow_admin:[^\n]*\n +\- "127\.0\.0\.1/24"\n +\- "0\.0\.0\.0/0"\n +\- "::/0"\n +admin_listen:'
+  - it: permits an explicit CIDR list and an empty controller list
+    set:
+      ingress-controller.enabled: true
+      apisix.admin.allow.ipList: [198.51.100.0/24, '2001:db8::/64']
+      apisix.admin.allow.ingressControllerExtraIpList: []
+    asserts:
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: 'allow_admin:[^\n]*\n +\- "198\.51\.100\.0/24"\n +\- "2001:db8::/64"\n +admin_listen:'
+  - it: retains explicitly configured public CIDRs for existing Admin clients
+    set:
+      apisix.admin.allow.ipList: [0.0.0.0/0, '::/0']
+    asserts:
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: 'allow_admin:[^\n]*\n +\- "0\.0\.0\.0/0"\n +\- "::/0"\n +admin_listen:'

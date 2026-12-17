@@ -21,26 +21,26 @@ nothing. Public access requires explicitly specifying `0.0.0.0/0` or `::/0`.
 Kubernetes namespaces have no inherent CIDR. Use NetworkPolicy namespace and
 Pod selectors for namespace identity, together with APISIX's IP allowlist.
 Clusters with non-private Pod ranges need explicit CIDRs before enabling the
-controller. Review existing Admin clients when upgrading: private ranges do not
-authorize authentication and the Admin key is still required.
+controller. Review existing Admin clients when upgrading. The Admin API still requires a key.
 
-A release that reuses values from an older chart keeps the old allowlist, including
-any public CIDRs already stored in the release values. A release that adopts the new
-defaults keeps the base loopback list and receives private ranges when the bundled
-controller is enabled. The change in this chart is the controller-specific appended
-list. Render both paths before upgrading and set the actual source CIDRs explicitly
-when the cluster uses SNAT, host networking, or non-private Pod ranges:
+Before upgrading a release that uses the bundled controller, compare the
+`deployment.admin.allow_admin` list in the rendered `config.yaml`. With the previous
+chart defaults, `--reuse-values` keeps `127.0.0.1/24`, `0.0.0.0/0`, and `::/0`.
+`--reset-then-reuse-values` (Helm 3.14+) uses the new defaults and replaces the
+public entries with `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, and `fc00::/7`.
+Explicitly configured CIDRs still take precedence in both upgrade paths.
 
 ```sh
-helm upgrade RELEASE apisix/apisix --reuse-values --dry-run=server --debug \
-  --set ingress-controller.enabled=true
-helm upgrade RELEASE apisix/apisix --reset-then-reuse-values --dry-run=server --debug \
-  --set ingress-controller.enabled=true
+helm upgrade RELEASE apisix/apisix -n NAMESPACE --version CHART_VERSION \
+  --reuse-values --dry-run=server --hide-secret
+helm upgrade RELEASE apisix/apisix -n NAMESPACE --version CHART_VERSION \
+  --reset-then-reuse-values --dry-run=server --hide-secret
 ```
 
-The first command preserves values from the existing release. The second applies the
-current chart defaults before reusing explicitly configured values. Use the Helm
-version supported by your deployment tooling for `--reset-then-reuse-values`.
+If any client source falls outside the resulting list, set the controller source
+CIDRs in `apisix.admin.allow.ingressControllerExtraIpList` and other Admin client
+CIDRs in `apisix.admin.allow.ipList` before upgrading. Reuse of old defaults only
+applies to the upgrade paths supported by the chart version you are upgrading from.
 
 ## Prerequisites
 
