@@ -1,0 +1,225 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: webhook certificate
+templates:
+  - "*.yaml"
+release:
+  name: demo
+  namespace: demo
+tests:
+  # --- the default: the chart generates the certificate
+  - it: generates the certificate Secret by default
+    template: webhook.yaml
+    asserts:
+      - containsDocument:
+          kind: Secret
+          apiVersion: v1
+          name: demo-apisix-ingress-controller-webhook-cert
+          any: true
+      - hasDocuments:
+          count: 0
+        documentSelector:
+          path: $[?(@.kind == "Certificate" || @.kind == "Issuer")]
+          skipEmptyTemplates: true
+  - it: puts the generated CA on every webhook and no inject-ca-from annotation by default
+    template: webhook.yaml
+    documentSelector:
+      path: kind
+      value: ValidatingWebhookConfiguration
+    asserts:
+      - notExists:
+          path: metadata.annotations["cert-manager.io/inject-ca-from"]
+      - matchRegex:
+          path: webhooks[*].clientConfig.caBundle
+          pattern: ^LS0t
+  # --- cert-manager issues the certificate
+  - it: renders a Certificate and a self-signed Issuer instead of a Secret with cert-manager
+    template: webhook.yaml
+    set:
+      webhook.certManager.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 0
+        documentSelector:
+          path: kind
+          value: Secret
+          skipEmptyTemplates: true
+      - containsDocument:
+          kind: Issuer
+          apiVersion: cert-manager.io/v1
+          name: demo-apisix-ingress-controller-webhook-issuer
+          any: true
+      - equal:
+          path: spec.selfSigned
+          value: {}
+        documentSelector:
+          path: kind
+          value: Issuer
+  - it: issues a Certificate for the webhook Service into the Secret the controller mounts
+    template: webhook.yaml
+    set:
+      webhook.certManager.enabled: true
+    documentSelector:
+      path: kind
+      value: Certificate
+    asserts:
+      - equal:
+          path: spec.secretName
+          value: demo-apisix-ingress-controller-webhook-cert
+      - contains:
+          path: spec.dnsNames
+          content: demo-apisix-ingress-controller-webhook-svc.demo.svc
+      - equal:
+          path: spec.commonName
+          value: apisix-ingress-webhook
+      - equal:
+          path: spec.issuerRef
+          value:
+            name: demo-apisix-ingress-controller-webhook-issuer
+            kind: Issuer
+            group: cert-manager.io
+  - it: mounts the Secret that the Certificate writes
+    template: deployment.yaml
+    set:
+      webhook.certManager.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: webhook-certs
+            secret:
+              secretName: demo-apisix-ingress-controller-webhook-cert
+          any: true
+  - it: asks cainjector for the CA of the Certificate and leaves caBundle empty
+    template: webhook.yaml
+    set:
+      webhook.certManager.enabled: true
+    documentSelector:
+      path: kind
+      value: ValidatingWebhookConfiguration
+    asserts:
+      - equal:
+          path: metadata.annotations["cert-manager.io/inject-ca-from"]
+          value: demo/demo-apisix-ingress-controller-webhook-cert
+      - notExists:
+          path: webhooks[0].clientConfig.caBundle
+      - notExists:
+          path: webhooks[4].clientConfig.caBundle
+  - it: keeps the webhook annotations of its own next to inject-ca-from
+    template: webhook.yaml
+    set:
+      webhook.certManager.enabled: true
+      webhook.annotations.team: gateway
+    documentSelector:
+      path: kind
+      value: ValidatingWebhookConfiguration
+    asserts:
+      - equal:
+          path: metadata.annotations
+          value:
+            cert-manager.io/inject-ca-from: demo/demo-apisix-ingress-controller-webhook-cert
+            team: gateway
+  - it: uses a given issuerRef and creates no Issuer
+    template: webhook.yaml
+    set:
+      webhook.certManager.enabled: true
+      webhook.certManager.issuerRef.name: my-issuer
+      webhook.certManager.issuerRef.kind: ClusterIssuer
+    asserts:
+      - hasDocuments:
+          count: 0
+        documentSelector:
+          path: kind
+          value: Issuer
+          skipEmptyTemplates: true
+      - equal:
+          path: spec.issuerRef.name
+          value: my-issuer
+        documentSelector:
+          path: kind
+          value: Certificate
+      - equal:
+          path: spec.issuerRef.kind
+          value: ClusterIssuer
+        documentSelector:
+          path: kind
+          value: Certificate
+  - it: sets the Certificate duration
+    template: webhook.yaml
+    set:
+      webhook.certManager.enabled: true
+      webhook.certManager.duration: 720h
+    documentSelector:
+      path: kind
+      value: Certificate
+    asserts:
+      - equal:
+          path: spec.duration
+          value: 720h
+  - it: fails when cert-manager and a provided certificate are both enabled
+    template: webhook.yaml
+    set:
+      webhook.certManager.enabled: true
+      webhook.certificate.provided: true
+      webhook.certificate.secretName: mine
+    asserts:
+      - failedTemplate:
+          errorMessage: webhook.certManager.enabled and webhook.certificate.provided cannot both be true
+  - it: renders nothing when the webhook is turned off
+    template: webhook.yaml
+    set:
+      webhook.certManager.enabled: true
+      webhook.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+  # --- the provided certificate keeps working
+  - it: uses the given caBundle and creates no certificate resources for a provided certificate
+    template: webhook.yaml
+    set:
+      webhook.certificate.provided: true
+      webhook.certificate.secretName: mine
+      webhook.certificate.caBundle: Q0E=
+    asserts:
+      - hasDocuments:
+          count: 0
+        documentSelector:
+          path: $[?(@.kind == "Secret" || @.kind == "Certificate" || @.kind == "Issuer")]
+          skipEmptyTemplates: true
+      - equal:
+          path: webhooks[0].clientConfig.caBundle
+          value: Q0E=
+        documentSelector:
+          path: kind
+          value: ValidatingWebhookConfiguration
+  # --- helm upgrade --reuse-values renders with the values of the chart version it upgrades
+  # --- from, which have no webhook.certManager
+  - it: still generates the certificate with values that have no webhook.certManager
+    template: webhook.yaml
+    set:
+      webhook.certManager: null
+    asserts:
+      - containsDocument:
+          kind: Secret
+          apiVersion: v1
+          name: demo-apisix-ingress-controller-webhook-cert
+          any: true
+      - matchRegex:
+          path: webhooks[0].clientConfig.caBundle
+          pattern: ^LS0t
+        documentSelector:
+          path: kind
+          value: ValidatingWebhookConfiguration
+  - it: still accepts a provided certificate with values that have no webhook.certManager
+    template: webhook.yaml
+    set:
+      webhook.certManager: null
+      webhook.certificate.provided: true
+      webhook.certificate.secretName: mine
+      webhook.certificate.caBundle: Q0E=
+    asserts:
+      - equal:
+          path: webhooks[0].clientConfig.caBundle
+          value: Q0E=
+        documentSelector:
+          path: kind
+          value: ValidatingWebhookConfiguration
