@@ -386,8 +386,12 @@ it can be read (lookup returns nothing under helm template).
 {{- $rendered = $custom.configString -}}
 {{- else if $custom.existingConfigMap -}}
 {{- $source = "existingConfigMap" -}}
-{{- $data := (lookup "v1" "ConfigMap" .Release.Namespace $custom.existingConfigMap).data | default dict -}}
-{{- $rendered = get $data "config.yaml" | default "" -}}
+{{- with lookup "v1" "ConfigMap" .Release.Namespace $custom.existingConfigMap -}}
+{{- $rendered = get (.data | default dict) "config.yaml" | default "" -}}
+{{- if not (trim $rendered) -}}
+{{- fail (printf "apisix.fullCustomConfig.existingConfigMap %q must contain a non-empty config.yaml key" $custom.existingConfigMap) -}}
+{{- end -}}
+{{- end -}}
 {{- else -}}
 {{- $rendered = include "apisix.tplvalues.render" (dict "value" $custom.config "context" .) -}}
 {{- end -}}
