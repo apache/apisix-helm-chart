@@ -134,6 +134,24 @@ Recommended migration sequence:
 
 The bundled ingress integration derives the Admin Service and `publishService` from the current release. A control-plane-only composition does not publish a gateway Service, while a data plane publishes its gateway Service automatically.
 
+A release that reuses values from an older chart keeps the old allowlist, including
+any public CIDRs already stored in the release values. A release that adopts the new
+defaults keeps the base loopback list and receives private ranges when the bundled
+controller is enabled. The change in this chart is the controller-specific appended
+list. Render both paths before upgrading and set the actual source CIDRs explicitly
+when the cluster uses SNAT, host networking, or non-private Pod ranges:
+
+```sh
+helm upgrade RELEASE apisix/apisix --reuse-values --dry-run=server --debug \
+  --set ingress-controller.enabled=true
+helm upgrade RELEASE apisix/apisix --reset-then-reuse-values --dry-run=server --debug \
+  --set ingress-controller.enabled=true
+```
+
+The first command preserves values from the existing release. The second applies the
+current chart defaults before reusing explicitly configured values. Use the Helm
+version supported by your deployment tooling for `--reset-then-reuse-values`.
+
 ## Prerequisites
 
 * Kubernetes v1.14+
