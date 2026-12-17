@@ -221,7 +221,7 @@ spec:
 
           {{- if eq (include "apisix.status.enabled" $) "true" }}
           {{- $defaults := dict "startupProbe" (dict "httpGet" (dict "path" "/status" "port" "status") "failureThreshold" 60 "periodSeconds" 5 "timeoutSeconds" 2) "livenessProbe" (dict "httpGet" (dict "path" "/status" "port" "status") "periodSeconds" 10 "timeoutSeconds" 2 "failureThreshold" 3) "readinessProbe" (dict "httpGet" (dict "path" "/status/ready" "port" "status") "periodSeconds" 5 "timeoutSeconds" 2 "failureThreshold" 6) }}
-          {{- $overrides := deepCopy .Values.apisix.status.probes -}}
+          {{- $overrides := deepCopy (.Values.apisix.status.probes | default dict) -}}
           {{- range $name, $probe := $overrides -}}
           {{- if not (hasKey $defaults $name) -}}
           {{- fail (printf "apisix.status.probes: unsupported probe %s" $name) -}}
