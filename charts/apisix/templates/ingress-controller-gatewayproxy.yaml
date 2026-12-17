@@ -57,9 +57,11 @@ spec:
           {{- end }}
 
   {{- $publishService := $gp.publishService | default "" }}
-  {{- $gatewayService := include "apisix.service.gatewayName" . }}
-  {{- if and (ne $gp.publishServiceAuto false) (not $publishService) (not $gp.statusAddress) $gatewayService }}
-  {{- $publishService = printf "%s/%s" .Release.Namespace $gatewayService }}
+  {{- if and (ne $gp.publishServiceAuto false) (not $publishService) (not $gp.statusAddress) }}
+  {{- $gatewayService := include (print $.Template.BasePath "/service-gateway.yaml") . | fromYaml }}
+  {{- if eq $gatewayService.kind "Service" }}
+  {{- $publishService = printf "%s/%s" .Release.Namespace $gatewayService.metadata.name }}
+  {{- end }}
   {{- end }}
   {{- with $publishService }}
   publishService: {{ . | quote }}
