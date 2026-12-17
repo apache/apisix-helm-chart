@@ -8,60 +8,25 @@ You can use Apache APISIX to handle traditional north-south traffic, as well as 
 
 This chart bootstraps all the components needed to run Apache APISIX on a Kubernetes Cluster using [Helm](https://helm.sh).
 
-## etcd network isolation
+## Bundled etcd network isolation
 
-`etcdNetworkPolicy.ingress.enabled` and `egress.enabled` independently enable
-isolation. Both default to false. Each `rules` value is a complete Kubernetes
-NetworkPolicy rule list; `[]` denies that direction, while `[{}]` allows it.
-Rules support selectors, CIDRs, named/numeric ports and TCP/UDP/SCTP directly.
-No fixed gateway, Admin, metrics, stream, QUIC or DNS ports are assumed.
+The etcd dependency already manages ingress and egress through `etcd.networkPolicy`.
+The optional replacement, `etcdNetworkPolicy`, is disabled by default, including
+when upgrading with older values. To switch owners, set
+`etcd.networkPolicy.enabled: false` and enable the replacement directions and
+rules in the same upgrade. Kubernetes combines allow rules across policies. Helm
+rejects configurations enabling both owners because the dependency covers both
+directions.
 
-Before enabling egress isolation, provide the actual DNS (including NodeLocal
-DNS), API server, Admin API, etcd and upstream paths needed by this component.
-API server destination matching before/after Service NAT depends on your CNI.
-An egress policy is not functional just because DNS succeeds. Run connectivity
-and denial tests with the production CNI and all configured listener ports.
-An ingress policy permits Kubernetes node probe traffic according to CNI policy
-semantics; validate that behavior in the target cluster as well.
-
-Example rules (replace destinations and ports with this cluster's values):
-
-```yaml
-etcdNetworkPolicy:
-  ingress:
-    enabled: true
-    rules:
-      - from:
-          - namespaceSelector:
-              matchLabels:
-                kubernetes.io/metadata.name: trusted-clients
-        ports:
-          - port: 9080
-            protocol: TCP
-          - port: 9100
-            protocol: UDP
-  egress:
-    enabled: true
-    rules:
-      - to:
-          - ipBlock:
-              cidr: 10.96.0.10/32
-        ports:
-          - port: 53
-            protocol: UDP
-          - port: 53
-            protocol: TCP
-      # Add etcd, Admin, API server and application upstream rules as needed.
-```
-
-The dependency already creates an etcd policy by default. Keep using
-`etcd.networkPolicy` for its built-in behavior, or explicitly set
-`etcd.networkPolicy.enabled=false` before enabling this replacement. Otherwise
-rendering fails: Kubernetes unions policies and a second restrictive policy
-cannot tighten an existing permissive one. The replacement selects the real
-subchart Pod labels, including overrides, and only exists for bundled etcd.
-Allow peers in both directions, APISIX clients and any upgrade/backup Jobs.
-
+Each enabled direction takes complete NetworkPolicy rules. An empty list denies
+that direction and `[{}]` allows every connection in that direction. With the
+built-in policy disabled, any direction omitted from the replacement is left to
+other policies in the namespace. To preserve isolation in both directions, enable
+both and configure their rules before switching. Include APISIX clients and the
+etcd pre-upgrade, backup and defragmentation Jobs in the ingress rules. Allow etcd
+peer traffic in both directions and DNS in egress when required by the deployment.
+Test peer and client connectivity with the cluster's CNI before rolling out the
+replacement. External etcd is outside the scope of these rules.
 
 ## Prerequisites
 
