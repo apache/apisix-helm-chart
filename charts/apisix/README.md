@@ -8,10 +8,11 @@ You can use Apache APISIX to handle traditional north-south traffic, as well as 
 
 This chart bootstraps all the components needed to run Apache APISIX on a Kubernetes Cluster using [Helm](https://helm.sh).
 
-## apisix network isolation
+## APISIX network isolation
 
 `apisixNetworkPolicy.ingress.enabled` and `egress.enabled` independently enable
-isolation. Both default to false. Each `rules` value is a complete Kubernetes
+isolation. Both default to false, including when an upgrade reuses values without
+an `apisixNetworkPolicy` section. Each `rules` value is a complete Kubernetes
 NetworkPolicy rule list; `[]` denies that direction, while `[{}]` allows it.
 Rules support selectors, CIDRs, named/numeric ports and TCP/UDP/SCTP directly.
 No fixed gateway, Admin, metrics, stream, QUIC or DNS ports are assumed.
@@ -54,9 +55,11 @@ apisixNetworkPolicy:
       # Add etcd, Admin, API server and application upstream rules as needed.
 ```
 
-The selector follows `service.labelsOverride`, preserving existing installations.
-In decoupled mode a shared release selector can select both planes; use additional
-explicit policies to distinguish Admin sources from gateway and metrics clients.
+The policy uses the same Pod selector as the APISIX workload, including
+`service.labelsOverride`. Keep overridden labels unique to the APISIX Pods you
+intend to isolate. If both planes share those labels, both receive the same
+rules. For different rules per plane, leave this policy disabled and manage
+separate policies with selectors specific to each plane.
 
 ## Prerequisites
 
