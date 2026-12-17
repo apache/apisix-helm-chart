@@ -629,6 +629,10 @@ keyring.
 | apisix.admin.ip | string | `"0.0.0.0"` | which ip to listen on for Apache APISIX admin API. Set to `"[::]"` when on IPv6 single stack |
 | apisix.admin.port | int | `9180` | which port to use for Apache APISIX admin API |
 | apisix.admin.servicePort | int | `9180` | Service port to use for Apache APISIX admin API |
+| apisix.admin.tls.certFilename | string | `"tls.crt"` | Certificate filename in existingSecret |
+| apisix.admin.tls.certKeyFilename | string | `"tls.key"` | Private key filename in existingSecret |
+| apisix.admin.tls.enabled | bool | `false` | Serve the Admin API over HTTPS. The bundled ingress controller then connects with https:// automatically. It does not check the certificate unless ingress-controller.gatewayProxy.provider.controlPlane.tlsVerify is true. |
+| apisix.admin.tls.existingSecret | string | `""` | Secret containing the Admin API server certificate and private key. Required when tls.enabled is true. |
 | apisix.admin.type | string | `"ClusterIP"` | admin service type |
 | apisix.customPlugins | object | `{"enabled":false,"luaPath":"/opts/custom_plugins/?.lua","plugins":[{"attrs":{},"configMap":{"mounts":[{"key":"the-file-name","path":"mount-path"}],"name":"configmap-name"},"name":"plugin-name"}]}` | Configure custom HTTP plugins from an image, extraVolumes, or a ConfigMap. |
 | apisix.customPlugins.enabled | bool | `false` | Whether to configure some custom plugins |

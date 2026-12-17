@@ -564,6 +564,17 @@ apisix:
     servicePort: 9180
     # -- Admin API support CORS response headers
     cors: true
+    tls:
+      # -- Serve the Admin API over HTTPS. The bundled ingress controller then
+      # connects with https:// automatically. It does not check the certificate
+      # unless ingress-controller.gatewayProxy.provider.controlPlane.tlsVerify is true.
+      enabled: false
+      # -- Secret containing the Admin API server certificate and private key. Required when tls.enabled is true.
+      existingSecret: ""
+      # -- Certificate filename in existingSecret
+      certFilename: tls.crt
+      # -- Private key filename in existingSecret
+      certKeyFilename: tls.key
     # -- Admin API credentials.
     # Leave `admin` and `viewer` empty to let the chart generate random keys. They are stored in
     # the Secret `<fullname>-admin-credentials` and kept across upgrades. Tools that render the
