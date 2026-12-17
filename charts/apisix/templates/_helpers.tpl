@@ -144,7 +144,7 @@ Create the name of the service account to use
 {{- $controllerEnabled := index .Values "ingress-controller" "enabled" -}}
 {{- $explicitName := .Values.serviceAccount.name | default "" -}}
 {{- if and $controllerEnabled (eq $explicitName .Release.Name) -}}
-{{- fail (printf "apisix.serviceAccount.name %q conflicts with the bundled ingress controller ServiceAccount %q; set a distinct name" $explicitName .Release.Name) -}}
+{{- fail (printf "serviceAccount.name %q conflicts with the bundled ingress controller ServiceAccount %q; set a distinct name" $explicitName .Release.Name) -}}
 {{- end -}}
 {{- $name := include "apisix.fullname" (omit . "componentName" "componentRole") -}}
 {{- if and $controllerEnabled (eq $name .Release.Name) -}}
