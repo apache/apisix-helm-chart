@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: APISIX network isolation
+templates:
+  - networkpolicy-apisix.yaml
+  - deployment.yaml
+  - configmap.yaml
+set:
+  etcd.auth.token.enabled: false
+tests:
+  - it: adds no policy by default even with custom listeners
+    set: &listeners
+      service.http.containerPort: 9088
+      service.http.additionalContainerPorts: [{port: 9089}]
+      service.stream.enabled: true
+      service.stream.tcp: [9108]
+      service.stream.udp: [9208]
+    template: networkpolicy-apisix.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: adds no policy when the entire policy map is absent
+    set:
+      apisixNetworkPolicy: null
+    template: networkpolicy-apisix.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: passes through ingress rules for custom HTTP and TCP and UDP stream listeners
+    set:
+      <<: *listeners
+      apisixNetworkPolicy.ingress.enabled: true
+      apisixNetworkPolicy.ingress.rules: &ingressRules
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                  team: trusted
+          ports:
+            - {port: 9088, protocol: TCP}
+            - {port: 9089, protocol: TCP}
+            - {port: 9108, protocol: TCP}
+            - {port: 9208, protocol: UDP}
+    template: networkpolicy-apisix.yaml
+    asserts:
+      - equal:
+          path: spec.policyTypes
+          value: [Ingress]
+      - equal:
+          path: spec.ingress
+          value: *ingressRules
+      - notExists:
+          path: spec.egress
+  - it: isolates egress independently with an empty deny-all rule list
+    set:
+      apisixNetworkPolicy.egress.enabled: true
+      apisixNetworkPolicy.egress.rules: null
+    template: networkpolicy-apisix.yaml
+    asserts:
+      - equal:
+          path: spec.policyTypes
+          value: [Egress]
+      - equal:
+          path: spec.egress
+          value: []
+      - notExists:
+          path: spec.ingress
+  - it: applies both directions to the labels used by the APISIX workload
+    set:
+      apisixNetworkPolicy.ingress.enabled: true
+      apisixNetworkPolicy.egress.enabled: true
+      apisixNetworkPolicy.egress.rules: [{}]
+      service.labelsOverride: &labels
+        app: gateway-workload
+    asserts:
+      - equal:
+          path: spec.policyTypes
+          value: [Ingress, Egress]
+        template: networkpolicy-apisix.yaml
+      - equal:
+          path: spec.egress
+          value: [{}]
+        template: networkpolicy-apisix.yaml
+      - equal:
+          path: spec.podSelector.matchLabels
+          value: *labels
+        template: networkpolicy-apisix.yaml
+      - isSubset:
+          path: spec.template.metadata.labels
+          content: *labels
+        template: deployment.yaml
