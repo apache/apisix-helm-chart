@@ -64,6 +64,10 @@ tests:
             name: prepare-runtime
           any: true
         template: deployment.yaml
+      - equal:
+          path: spec.template.spec.initContainers[?(@.name == "prepare-runtime")].image
+          value: apache/apisix@sha256:398ded33cde36b60ca7f5dd58e8d8132b41afffaf7ac4bb72db8491fc316fe55
+        template: deployment.yaml
 
   - it: preserves legacy explicit mounts without adding automatic runtime mounts
     values:
