@@ -10,6 +10,9 @@
       "minItems": 0,
       "uniqueItems": true
     },
+    "extraContainersTpl": {
+      "type": "boolean"
+    },
     "stream_plugins": {
       "description": "APISIX stream_plugins to be enabled",
       "type": "array",

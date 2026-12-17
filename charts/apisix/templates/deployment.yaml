@@ -274,7 +274,11 @@ spec:
           resources:
           {{- toYaml .Values.resources | nindent 12 }}
         {{- if .Values.extraContainers }}
+        {{- if eq .Values.extraContainersTpl true }}
         {{- tpl (toYaml .Values.extraContainers) . | nindent 8 }}
+        {{- else }}
+        {{- toYaml .Values.extraContainers | nindent 8 }}
+        {{- end }}
         {{- end }}
       {{- if .Values.hostNetwork }}
       dnsPolicy: ClusterFirstWithHostNet
