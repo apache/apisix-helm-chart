@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: APISIX release namespace
+templates:
+  - apisix-config-cm.yaml
+  - ingress.yaml
+  - ingress-admin.yaml
+  - ingress-control.yaml
+release:
+  namespace: custom-namespace
+tests:
+  - it: omits the standalone ConfigMap and Ingress resources by default
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: sets the release namespace on the standalone ConfigMap
+    template: apisix-config-cm.yaml
+    set:
+      apisix.deployment.mode: standalone
+    asserts:
+      - equal:
+          path: metadata.namespace
+          value: custom-namespace
+  - it: skips ConfigMap creation when an existing ConfigMap is configured
+    template: apisix-config-cm.yaml
+    set:
+      apisix.deployment.mode: standalone
+      apisix.deployment.standalone.existingConfigMap: custom-config
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: sets the release namespace on the gateway Ingress
+    template: ingress.yaml
+    set:
+      ingress.enabled: true
+    asserts:
+      - equal:
+          path: metadata.namespace
+          value: custom-namespace
+  - it: sets the release namespace on the admin Ingress
+    template: ingress-admin.yaml
+    set:
+      apisix.admin.enabled: true
+      apisix.admin.ingress.enabled: true
+    asserts:
+      - equal:
+          path: metadata.namespace
+          value: custom-namespace
+  - it: sets the release namespace on the control Ingress
+    template: ingress-control.yaml
+    set:
+      control.enabled: true
+      control.ingress.enabled: true
+    asserts:
+      - equal:
+          path: metadata.namespace
+          value: custom-namespace
