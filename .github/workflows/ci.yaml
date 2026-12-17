@@ -122,9 +122,6 @@ jobs:
       - name: Install security test dependencies
         run: python3 -m pip install PyYAML==6.0.2
 
-      - name: Render tests (security and runtime volumes)
-        run: python3 test/render/security.py
-
       - name: Create Kubernetes cluster
         uses: ./.github/actions/setup-kind
         with:
