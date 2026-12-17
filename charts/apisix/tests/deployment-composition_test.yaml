@@ -168,7 +168,7 @@ tests:
           value: edge-etcd-apisix-data-plane
       - matchRegex:
           path: spec.template.spec.initContainers[0].command[2]
-          pattern: 'nc -z edge-etcd\.demo\.svc\.cluster\.local 2379'
+          pattern: 'nc -z( -w 2)? edge-etcd\.demo\.svc\.cluster\.local 2379'
         template: templates/deployment.yaml
         documentSelector:
           path: metadata.name
