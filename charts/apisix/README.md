@@ -17,24 +17,15 @@ and tag overrides continue to select by tag. Set a matching digest for a custom
 image, or set the digest to an empty string to select by tag explicitly. When
 using a private registry, mirror both manifests and layers.
 
-Bundled etcd remains enabled and retains its existing image defaults. To pin a
-new bundled installation, or an existing cluster whose running version is
-compatible, set the following values. This image contains the pre-upgrade hook
-script used by the `12.0.18` dependency, and both the StatefulSet and hook Job
-use the same image.
+Bundled etcd remains enabled with the verified `3.6.4-debian-12-r3`
+manifest digest. This version contains the pre-upgrade hook script used by the
+`12.0.18` dependency, and both the StatefulSet and hook Job use the same image.
 
-```yaml
-etcd:
-  image:
-    tag: 3.6.4-debian-12-r3
-    digest: sha256:db0fec3c3fa1d508faf8d1b03e4976ea54e4e3f368335d66f4b1313662f37483
-```
-
-For an existing release, check the running etcd version, back up the data, and
-test restoration before changing the image. Follow etcd's supported upgrade and
-downgrade procedures for version changes. For an unrecognized private etcd
-mirror, the dependency requires `global.security.allowInsecureImages: true`
-together with the mirror settings.
+For an existing release that uses the chart defaults, the upgrade adopts this
+pinned image. For an existing release with a custom etcd repository or tag,
+keep that image only by setting its matching digest, or explicitly set
+`etcd.image.digest: ""` in the upgrade values. A digest takes precedence over
+its tag in the bundled dependency.
 
 To use an externally managed cluster, set `etcd.enabled=false` and configure
 real `externalEtcd.host` endpoints and credentials. For an existing bundled
@@ -818,7 +809,7 @@ keyring.
 | control.service.port | int | `9090` | which port to use for Apache APISIX Control API |
 | control.service.servicePort | int | `9090` | Service port to use for Apache APISIX Control API |
 | control.service.type | string | `"ClusterIP"` | Control service type |
-| etcd | object | `{"auth":{"rbac":{"create":false,"existingSecret":"","existingSecretPasswordKey":"","rootPassword":""},"tls":{"certFilename":"","certKeyFilename":"","enabled":false,"existingSecret":"","sni":"","verify":true}},"autoCompactionMode":"periodic","autoCompactionRetention":"1h","containerSecurityContext":{"enabled":false},"defrag":{"cronjob":{"podLabels":{"{{ include \"apisix.etcd.clientLabel\" . }}":"true"}}},"disasterRecovery":{"cronjob":{"podLabels":{"{{ include \"apisix.etcd.clientLabel\" . }}":"true"}}},"enabled":true,"image":{"registry":"docker.io","repository":"bitnamilegacy/etcd","tag":"latest"},"networkPolicy":{"allowExternal":false},"preUpgradeJob":{"podLabels":{"{{ include \"apisix.etcd.clientLabel\" . }}":"true"}},"prefix":"/apisix","replicaCount":3,"service":{"port":2379},"startupRetry":2,"timeout":30,"watchTimeout":50}` | etcd configuration use the FQDN address or the IP of the etcd |
+| etcd | object | `{"auth":{"rbac":{"create":false,"existingSecret":"","existingSecretPasswordKey":"","rootPassword":""},"tls":{"certFilename":"","certKeyFilename":"","enabled":false,"existingSecret":"","sni":"","verify":true}},"autoCompactionMode":"periodic","autoCompactionRetention":"1h","containerSecurityContext":{"enabled":false},"defrag":{"cronjob":{"podLabels":{"{{ include \"apisix.etcd.clientLabel\" . }}":"true"}}},"disasterRecovery":{"cronjob":{"podLabels":{"{{ include \"apisix.etcd.clientLabel\" . }}":"true"}}},"enabled":true,"image":{"digest":"sha256:db0fec3c3fa1d508faf8d1b03e4976ea54e4e3f368335d66f4b1313662f37483","registry":"docker.io","repository":"bitnamilegacy/etcd","tag":"3.6.4-debian-12-r3"},"networkPolicy":{"allowExternal":false},"preUpgradeJob":{"podLabels":{"{{ include \"apisix.etcd.clientLabel\" . }}":"true"}},"prefix":"/apisix","replicaCount":3,"service":{"port":2379},"startupRetry":2,"timeout":30,"watchTimeout":50}` | etcd configuration use the FQDN address or the IP of the etcd |
 | etcd.auth | object | `{"rbac":{"create":false,"existingSecret":"","existingSecretPasswordKey":"","rootPassword":""},"tls":{"certFilename":"","certKeyFilename":"","enabled":false,"existingSecret":"","sni":"","verify":true}}` | if etcd.enabled is true, set more values of bitnamilegacy/etcd helm chart |
 | etcd.auth.rbac.create | bool | `false` | Require clients to authenticate to etcd. APISIX connects as root with the password from `rootPassword` or `existingSecret`; when both are empty, a password is generated into the Secret `<etcd fullname>`. For an existing release, read "Access to the bundled etcd" in the README first |
 | etcd.auth.rbac.existingSecret | string | `""` | Name of an existing Secret with the root password, used instead of rootPassword. Requires etcd.auth.rbac.create to be true |
@@ -836,8 +827,9 @@ keyring.
 | etcd.defrag.cronjob.podLabels | object | `{"{{ include \"apisix.etcd.clientLabel\" . }}":"true"}` | Labels of the pods of the etcd chart's defragmentation job, used when etcd.defrag.enabled is true |
 | etcd.disasterRecovery.cronjob.podLabels | object | `{"{{ include \"apisix.etcd.clientLabel\" . }}":"true"}` | Labels of the pods of the etcd chart's snapshot job, used when etcd.disasterRecovery.enabled is true |
 | etcd.enabled | bool | `true` | Install the bundled etcd; disable explicitly when supplying externalEtcd endpoints. Bundled etcd is intended for development and testing. For production, configure an externally managed etcd cluster and connect through `externalEtcd`. |
-| etcd.image | object | `{"registry":"docker.io","repository":"bitnamilegacy/etcd","tag":"latest"}` | etcd image settings |
-| etcd.image.tag | string | `"latest"` | Existing default tag. To pin a version and digest explicitly, see "Pinned images and external etcd" in the README. |
+| etcd.image | object | `{"digest":"sha256:db0fec3c3fa1d508faf8d1b03e4976ea54e4e3f368335d66f4b1313662f37483","registry":"docker.io","repository":"bitnamilegacy/etcd","tag":"3.6.4-debian-12-r3"}` | etcd image settings |
+| etcd.image.digest | string | `"sha256:db0fec3c3fa1d508faf8d1b03e4976ea54e4e3f368335d66f4b1313662f37483"` | Immutable multi-architecture manifest digest for the pinned bundled etcd image. |
+| etcd.image.tag | string | `"3.6.4-debian-12-r3"` | Pinned bundled etcd tag. Clear digest explicitly when retaining a custom repository or tag from an older release. |
 | etcd.networkPolicy.allowExternal | bool | `false` | Accept etcd client connections from any pod. When false, only etcd's own pods and pods labelled `<etcd fullname>-client: "true"` can connect; the chart adds that label to the APISIX pods and to the jobs of the etcd chart below |
 | etcd.preUpgradeJob.podLabels | object | `{"{{ include \"apisix.etcd.clientLabel\" . }}":"true"}` | Labels of the pods of the etcd chart's pre-upgrade job |
 | etcd.prefix | string | `"/apisix"` | apisix configurations prefix |

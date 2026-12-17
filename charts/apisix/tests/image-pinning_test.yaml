@@ -18,7 +18,7 @@ tests:
           path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
       - equal:
           path: spec.template.spec.containers[?(@.name == "etcd")].image
-          value: docker.io/bitnamilegacy/etcd:latest
+          value: docker.io/bitnamilegacy/etcd@sha256:db0fec3c3fa1d508faf8d1b03e4976ea54e4e3f368335d66f4b1313662f37483
         documentSelector:
           path: $[?(@.kind == "StatefulSet")]
 
@@ -60,6 +60,17 @@ tests:
       - equal:
           path: spec.template.spec.containers[?(@.name == "etcd")].image
           value: docker.io/bitnamilegacy/etcd:3.6.4-debian-12-r3
+        documentSelector:
+          path: $[?(@.kind == "StatefulSet")]
+
+  - it: allows an explicit old bundled etcd tag override when its digest is cleared
+    set:
+      etcd.image.tag: custom
+      etcd.image.digest: ""
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "etcd")].image
+          value: docker.io/bitnamilegacy/etcd:custom
         documentSelector:
           path: $[?(@.kind == "StatefulSet")]
 
