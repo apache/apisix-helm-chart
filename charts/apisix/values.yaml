@@ -945,8 +945,10 @@ etcd:
   image:
     registry: docker.io
     repository: bitnamilegacy/etcd
-    # -- Existing default tag. To pin a version and digest explicitly, see "Pinned images and external etcd" in the README.
-    tag: latest
+    # -- Pinned bundled etcd tag. Clear digest explicitly when retaining a custom repository or tag from an older release.
+    tag: 3.6.4-debian-12-r3
+    # -- Immutable multi-architecture manifest digest for the pinned bundled etcd image.
+    digest: "sha256:db0fec3c3fa1d508faf8d1b03e4976ea54e4e3f368335d66f4b1313662f37483"
 
   # -- apisix configurations prefix
   prefix: "/apisix"

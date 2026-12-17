@@ -143,24 +143,15 @@ and tag overrides continue to select by tag. Set a matching digest for a custom
 image, or set the digest to an empty string to select by tag explicitly. When
 using a private registry, mirror both manifests and layers.
 
-Bundled etcd remains enabled and retains its existing image defaults. To pin a
-new bundled installation, or an existing cluster whose running version is
-compatible, set the following values. This image contains the pre-upgrade hook
-script used by the `12.0.18` dependency, and both the StatefulSet and hook Job
-use the same image.
+Bundled etcd remains enabled with the verified `3.6.4-debian-12-r3`
+manifest digest. This version contains the pre-upgrade hook script used by the
+`12.0.18` dependency, and both the StatefulSet and hook Job use the same image.
 
-```yaml
-etcd:
-  image:
-    tag: 3.6.4-debian-12-r3
-    digest: sha256:db0fec3c3fa1d508faf8d1b03e4976ea54e4e3f368335d66f4b1313662f37483
-```
-
-For an existing release, check the running etcd version, back up the data, and
-test restoration before changing the image. Follow etcd's supported upgrade and
-downgrade procedures for version changes. For an unrecognized private etcd
-mirror, the dependency requires `global.security.allowInsecureImages: true`
-together with the mirror settings.
+For an existing release that uses the chart defaults, the upgrade adopts this
+pinned image. For an existing release with a custom etcd repository or tag,
+keep that image only by setting its matching digest, or explicitly set
+`etcd.image.digest: ""` in the upgrade values. A digest takes precedence over
+its tag in the bundled dependency.
 
 To use an externally managed cluster, set `etcd.enabled=false` and configure
 real `externalEtcd.host` endpoints and credentials. For an existing bundled
