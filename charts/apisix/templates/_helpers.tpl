@@ -67,6 +67,20 @@ Create the name of the service account to use
 {{- end }}
 
 {{/*
+Image repository with global.imageRegistry in front, unless the repository starts with a registry host.
+Usage:
+{{ include "apisix.imageRepository" (dict "repository" .Values.image.repository "context" $) }}
+*/}}
+{{- define "apisix.imageRepository" -}}
+{{- $registry := .context.Values.global.imageRegistry -}}
+{{- if and $registry (not (regexMatch "^(localhost|[^/]*[.:][^/]*)/" .repository)) -}}
+{{- printf "%s/%s" $registry .repository -}}
+{{- else -}}
+{{- .repository -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
 Renders a value that contains template.
 Usage:
 {{ include "apisix.tplvalues.render" ( dict "value" .Values.path.to.the.Value "context" $) }}
