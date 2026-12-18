@@ -110,7 +110,7 @@ tests:
           innerPath: apisix.status
         template: configmap.yaml
 
-  - it: leaves probes disabled for a full custom configuration by default
+  - it: preserves legacy readiness for a full custom configuration by default
     set:
       apisix.fullCustomConfig.enabled: true
       apisix.fullCustomConfig.config.deployment.role: traditional
@@ -124,6 +124,56 @@ tests:
         template: deployment.yaml
       - notExists:
           path: spec.template.spec.containers[0].startupProbe
+        template: deployment.yaml
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.tcpSocket.port
+          value: 9080
+        template: deployment.yaml
+
+  - it: preserves the existing Control API port when auto mode would conflict
+    set:
+      control.service.port: 7085
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.tcpSocket.port
+          value: 9080
+        template: deployment.yaml
+      - notExists:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: apisix.status
+        template: configmap.yaml
+
+  - it: rejects an explicitly enabled conflicting status port
+    set:
+      control.service.port: 7085
+      apisix.status.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: 'apisix.status.port conflicts'
+
+  - it: preserves legacy readiness on host networking
+    set:
+      hostNetwork: true
+      etcd.enabled: false
+      externalEtcd.user: ""
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.tcpSocket.port
+          value: 9080
+        template: deployment.yaml
+      - notExists:
+          path: spec.template.spec.containers[0].startupProbe
+        template: deployment.yaml
+
+  - it: retains the legacy status probe for a full custom API-driven standalone deployment
+    set:
+      apisix.fullCustomConfig.enabled: true
+      apisix.deployment.role_traditional.config_provider: yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet
+          value: {path: /status/ready, port: 7085}
         template: deployment.yaml
 
   - it: allows probes for a full custom configuration that owns the status listener

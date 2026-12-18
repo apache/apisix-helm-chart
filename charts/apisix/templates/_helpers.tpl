@@ -510,19 +510,54 @@ GatewayProxy that does not exist.
 {{- end -}}
 {{- end -}}
 
-{{/*
-Whether the chart should render the status listener and its default probes.
-A full custom config cannot receive the generated listener, so the default is
-kept disabled for that legacy path. Users can enable it explicitly when the
-custom config defines /status and /status/ready.
-*/}}
-{{- define "apisix.status.enabled" -}}
-{{- if kindIs "invalid" .Values.apisix.status.enabled -}}
-{{- not .Values.apisix.fullCustomConfig.enabled -}}
-{{- else -}}
-{{- .Values.apisix.status.enabled -}}
+{{/* The status listener was previously created only for API-driven standalone. */}}
+{{- define "apisix.status.legacyListener" -}}
+{{- if and (eq (include "apisix.deployment.role" .) "traditional") (eq .Values.apisix.deployment.role_traditional.config_provider "yaml") }}true{{ end -}}
 {{- end -}}
-{{- end }}
+
+{{/* Detect collisions with configured TCP listeners before adding a status port. */}}
+{{- define "apisix.status.portConflict" -}}
+{{- $port := int (default 7085 ((.Values.apisix.status | default dict).port)) -}}
+{{- $role := include "apisix.deployment.role" . -}}
+{{- $ports := list .Values.apisix.proxyProtocol.listenHttpPort .Values.apisix.proxyProtocol.listenHttpsPort -}}
+{{- if ne $role "control_plane" -}}{{- $ports = append $ports .Values.service.http.containerPort -}}{{- end -}}
+{{- if and .Values.apisix.admin.enabled (ne $role "data_plane") -}}{{- $ports = append $ports .Values.apisix.admin.port -}}{{- end -}}
+{{- if .Values.control.enabled -}}{{- $ports = append $ports (default 9090 .Values.control.service.port) -}}{{- end -}}
+{{- if .Values.apisix.prometheus.enabled -}}{{- $ports = append $ports .Values.apisix.prometheus.containerPort -}}{{- end -}}
+{{- if .Values.apisix.ssl.enabled -}}{{- $ports = append $ports .Values.apisix.ssl.containerPort -}}{{- end -}}
+{{- range concat (.Values.service.http.additionalContainerPorts | default list) (.Values.apisix.ssl.additionalContainerPorts | default list) -}}
+{{- $ports = append $ports .port -}}
+{{- end -}}
+{{- if .Values.service.stream.enabled -}}
+{{- range .Values.service.stream.tcp -}}
+{{- if kindIs "map" . -}}
+{{- $ports = append $ports .addr -}}
+{{- else -}}
+{{- $ports = append $ports . -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- range $ports -}}
+{{- if eq $port (int (last (splitList ":" (toString .)))) -}}true{{- break -}}{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/* Enable new probes by default when adding the listener is safe. */}}
+{{- define "apisix.status.enabled" -}}
+{{- $status := .Values.apisix.status | default dict -}}
+{{- if kindIs "invalid" $status.enabled -}}
+{{- if and (not .Values.apisix.fullCustomConfig.enabled) (or (include "apisix.status.legacyListener" .) (and (not .Values.hostNetwork) (not (include "apisix.status.portConflict" .)))) -}}true{{- end -}}
+{{- else if $status.enabled -}}
+{{- if and (not .Values.apisix.fullCustomConfig.enabled) (include "apisix.status.portConflict" .) -}}
+{{- fail "apisix.status.port conflicts with a configured APISIX listener; choose a different status port" -}}
+{{- end -}}true
+{{- end -}}
+{{- end -}}
+
+{{/* Preserve legacy readiness for existing configurations when auto mode cannot add probes. */}}
+{{- define "apisix.status.legacyProbes" -}}
+{{- if and (kindIs "invalid" (.Values.apisix.status | default dict).enabled) (not (include "apisix.status.enabled" .)) }}true{{ end -}}
+{{- end -}}
 
 {{/*
 The deployment role APISIX runs with. mode "standalone" is file-driven
