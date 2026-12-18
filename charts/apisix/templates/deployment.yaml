@@ -213,7 +213,7 @@ spec:
             {{- end }}
             {{- end }}
             {{- end }}
-            {{- if eq (include "apisix.status.enabled" $) "true" }}
+            {{- if or (include "apisix.status.enabled" $) (and (include "apisix.status.legacyProbes" $) (include "apisix.status.legacyListener" $)) }}
             - name: status
               containerPort: {{ default 7085 .Values.apisix.status.port }}
               protocol: TCP
@@ -247,6 +247,21 @@ spec:
           {{- end -}}
           {{- end -}}
           {{- mergeOverwrite $defaults $overrides | toYaml | nindent 10 }}
+          {{- else if and (include "apisix.status.legacyProbes" $) (ne (include "apisix.deployment.role" $) "control_plane") }}
+          readinessProbe:
+            failureThreshold: 6
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            successThreshold: 1
+            {{- if include "apisix.status.legacyListener" $ }}
+            httpGet:
+              path: /status/ready
+              port: {{ default 7085 .Values.apisix.status.port }}
+            {{- else }}
+            tcpSocket:
+              port: {{ .Values.service.http.containerPort }}
+            {{- end }}
+            timeoutSeconds: 1
           {{- end }}
           {{- with .Values.lifecycle }}
           lifecycle:
