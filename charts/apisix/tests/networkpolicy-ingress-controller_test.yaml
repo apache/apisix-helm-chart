@@ -86,4 +86,4 @@ tests:
     asserts:
       - equal:
           path: metadata.name
-          value: production-gateway-edge-asia-east-private-region-one-apisix-controller-policy
+          value: production-gateway-edge-asia-east-pr-b206ad2a-controller-policy
