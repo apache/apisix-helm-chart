@@ -19,10 +19,19 @@ limitations under the License.
 {{- $egress := $policy.egress | default dict -}}
 {{- if and (index .Values "ingress-controller" "enabled") (or $ingress.enabled $egress.enabled) }}
 
+{{- $policySuffix := "controller-policy" -}}
+{{- $fullName := include "apisix.fullname" . -}}
+{{- $maxNameLength := sub 63 (add 1 (len $policySuffix)) | int -}}
+{{- $renderedPolicyName := $fullName -}}
+{{- if gt (len $fullName) $maxNameLength -}}
+{{- $hash := sha256sum $fullName | trunc 8 -}}
+{{- $prefixLength := sub $maxNameLength (add 1 (len $hash)) | int -}}
+{{- $renderedPolicyName = printf "%s-%s" ($fullName | trunc $prefixLength | trimSuffix "-") $hash -}}
+{{- end -}}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: {{ include "apisix.fullname" . }}-controller-policy
+  name: {{ printf "%s-%s" $renderedPolicyName $policySuffix }}
   namespace: {{ .Release.Namespace }}
 spec:
   podSelector:
