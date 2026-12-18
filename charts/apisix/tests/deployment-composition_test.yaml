@@ -47,6 +47,21 @@ tests:
           count: 1
         template: templates/service-gateway.yaml
 
+  - it: preserves Admin API credentials for a legacy single data-plane release
+    set:
+      etcd.auth.token.enabled: false
+      apisix.deployment.mode: decoupled
+      apisix.deployment.role: data_plane
+      apisix.fullCustomConfig.enabled: true
+      apisix.fullCustomConfig.configString: |
+        apisix: {}
+      apisix.admin.credentials.secretName: legacy-admin-credentials
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name == "APISIX_ADMIN_KEY")].valueFrom.secretKeyRef.name
+          value: legacy-admin-credentials
+        template: templates/deployment.yaml
+
   - it: composes both planes with stable shared credentials and separate identities
     set:
       etcd.auth.token.enabled: false

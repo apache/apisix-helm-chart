@@ -102,7 +102,7 @@ spec:
           {{- include "apisix.tplvalues.render" (dict "value" .Values.extraEnvVars "context" $) | nindent 12 }}
           {{- end }}
 
-          {{- if ne .componentRole "data_plane" }}
+          {{- if or (not (include "apisix.deployment.composed" .)) (ne .componentRole "data_plane") }}
           {{- if .Values.apisix.admin.credentials.secretName }}
             - name: APISIX_ADMIN_KEY
               valueFrom:
