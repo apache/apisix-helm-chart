@@ -57,6 +57,54 @@ tests:
           value: /status/ready
         template: deployment.yaml
 
+  - it: preserves TCP readiness when an upgrade retains an APISIX 3.12 image
+    set:
+      image.tag: 3.12.0-debian
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.tcpSocket.port
+          value: 9080
+        template: deployment.yaml
+      - notExists:
+          path: spec.template.spec.containers[0].livenessProbe
+        template: deployment.yaml
+      - notExists:
+          path: spec.template.spec.containers[0].startupProbe
+        template: deployment.yaml
+      - notExists:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: apisix.status
+        template: configmap.yaml
+
+  - it: enables the new probes for the first APISIX release with status endpoints
+    set:
+      image.tag: 3.13.0-debian
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+          value: /status/ready
+        template: deployment.yaml
+
+  - it: preserves TCP readiness for an unversioned image tag in auto mode
+    set:
+      image.tag: latest
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.tcpSocket.port
+          value: 9080
+        template: deployment.yaml
+
+  - it: allows explicit opt in for an unversioned image with status endpoints
+    set:
+      image.tag: custom-build
+      apisix.status.enabled: true
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+          value: /status/ready
+        template: deployment.yaml
+
   - it: keeps default probes when older values omit the probe map
     set:
       apisix.status.probes: null

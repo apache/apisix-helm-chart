@@ -648,10 +648,14 @@ GatewayProxy that does not exist.
 {{- define "apisix.status.enabled" -}}
 {{- $status := .Values.apisix.status | default dict -}}
 {{- if kindIs "invalid" $status.enabled -}}
+{{- /* APISIX added /status and /status/ready in 3.13.0. Unknown tags require opt-in. */ -}}
+{{- $tag := default .Chart.AppVersion .Values.image.tag | toString -}}
+{{- $version := regexFind "^v?[0-9]+[.][0-9]+[.][0-9]+" $tag -}}
+{{- $supportsStatus := and $version (semverCompare ">=3.13.0" $version) -}}
 {{- $statusIP := default "127.0.0.1" $status.ip -}}
 {{- $loopback := or (hasPrefix "127." $statusIP) (has $statusIP (list "localhost" "::1" "[::1]")) -}}
 {{- $canAddListener := and (not .Values.apisix.fullCustomConfig.enabled) (not .Values.hostNetwork) (not $loopback) (not (include "apisix.status.portConflict" .)) -}}
-{{- if and (not .Values.apisix.fullCustomConfig.enabled) (or (include "apisix.status.legacyListener" .) $canAddListener) -}}
+{{- if and $supportsStatus (not .Values.apisix.fullCustomConfig.enabled) (or (include "apisix.status.legacyListener" .) $canAddListener) -}}
 true
 {{- end -}}
 {{- else if $status.enabled -}}
