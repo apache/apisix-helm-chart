@@ -8,6 +8,19 @@ You can use Apache APISIX to handle traditional north-south traffic, as well as 
 
 This chart bootstraps all the components needed to run Apache APISIX on a Kubernetes Cluster using [Helm](https://helm.sh).
 
+## Autoscaling metrics and behavior
+
+`autoscaling.metrics` replaces the built-in utilization targets when supplied
+as a non-empty list. Provide metrics in the format used by the configured HPA
+API version. Custom metrics need a working metrics adapter.
+`autoscaling.behavior` configures stabilization and scaling policies with
+`autoscaling.version: v2`.
+
+For utilization metrics, the target Pods need resource requests. Set them in
+the chart or through your cluster's admission policy, for example a namespace
+LimitRange. The chart keeps the existing CPU and memory utilization targets
+when custom metrics are omitted.
+
 ## Prerequisites
 
 * Kubernetes v1.14+

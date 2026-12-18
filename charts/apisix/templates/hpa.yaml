@@ -15,6 +15,9 @@
 # limitations under the License.
 
 {{- if and .Values.autoscaling.enabled (not .Values.useDaemonSet) }}
+{{- if and .Values.autoscaling.behavior (ne .Values.autoscaling.version "v2") -}}
+{{- fail "autoscaling.behavior requires autoscaling.version=v2" -}}
+{{- end }}
 
 apiVersion: autoscaling/{{ .Values.autoscaling.version }}
 kind: HorizontalPodAutoscaler
@@ -30,7 +33,13 @@ spec:
     name: {{ include "apisix.fullname" . }}
   minReplicas: {{ .Values.autoscaling.minReplicas }}
   maxReplicas: {{ .Values.autoscaling.maxReplicas }}
+  {{- with .Values.autoscaling.behavior }}
+  behavior: {{- toYaml . | nindent 4 }}
+  {{- end }}
   metrics:
+  {{- if .Values.autoscaling.metrics }}
+    {{- toYaml .Values.autoscaling.metrics | nindent 4 }}
+  {{- else }}
   {{- if eq .Values.autoscaling.version "v2" }}
     {{- if .Values.autoscaling.targetCPUUtilizationPercentage }}
     - type: Resource
@@ -66,4 +75,5 @@ spec:
     {{- end }}
 
   {{- end}}
+  {{- end }}
 {{- end }}
