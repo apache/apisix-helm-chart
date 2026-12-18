@@ -59,3 +59,18 @@ tests:
           content:
             name: webhook-certs
           any: true
+
+  - it: keeps the Deployment selector aligned with its Pod labels
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            app.kubernetes.io/name: apisix-ingress-controller
+            app.kubernetes.io/instance: ingress-test
+      - equal:
+          path: spec.template.metadata.labels["app.kubernetes.io/name"]
+          value: apisix-ingress-controller
+      - equal:
+          path: spec.template.metadata.labels["app.kubernetes.io/instance"]
+          value: ingress-test
