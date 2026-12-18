@@ -17,15 +17,10 @@
 # limitations under the License.
 
 {{- if (.Values.ingress.enabled) -}}
-<<<<<<< HEAD
 {{- $root := .rootContext | default . -}}
 {{- $fullName := include "apisix.fullname" $root -}}
-=======
-{{- $fullName := include "apisix.fullname" . -}}
-{{- $gatewayService := include "apisix.service.gatewayName" . -}}
->>>>>>> 8f80271 (fix(ingress): make gateway publication opt-out)
 {{- $svcPort := .Values.ingress.servicePort | default .Values.service.http.servicePort -}}
-{{- $serviceName := include "apisix.service.gatewayName" . -}}
+{{- $gatewayService := include "apisix.ingress.gatewayServiceName" . -}}
 {{- if and .Values.ingress.className (not (semverCompare ">=1.18-0" .Capabilities.KubeVersion.GitVersion)) }}
   {{- if not (hasKey .Values.ingress.annotations "kubernetes.io/ingress.class") }}
   {{- $_ := set .Values.ingress.annotations "kubernetes.io/ingress.class" .Values.ingress.className}}
@@ -72,20 +67,12 @@ spec:
             pathType: ImplementationSpecific
             backend:
               service:
-<<<<<<< HEAD
-                name: {{ $serviceName | quote }}
-=======
-                name: {{ $gatewayService }}
->>>>>>> 8f80271 (fix(ingress): make gateway publication opt-out)
+                name: {{ $gatewayService | quote }}
                 port:
                   number:  {{ $svcPort }}
             {{- else }}
             backend:
-<<<<<<< HEAD
-              serviceName: {{ $serviceName | quote }}
-=======
-              serviceName: {{ $gatewayService }}
->>>>>>> 8f80271 (fix(ingress): make gateway publication opt-out)
+              serviceName: {{ $gatewayService | quote }}
               servicePort: {{ $svcPort }}
             {{- end }}
           {{- end }}

@@ -744,7 +744,7 @@ may follow it, so that data encrypted with them can still be decrypted.
 {{- end -}}
 {{- end -}}
 
-{{/* Keep GatewayProxy publication and the generated Gateway Service in sync. */}}
-{{- define "apisix.service.gatewayName" -}}
+{{/* Keep traditional Ingress resources and the generated Gateway Service in sync. */}}
+{{- define "apisix.ingress.gatewayServiceName" -}}
 {{- printf "%s-gateway" (include "apisix.fullname" .) -}}
 {{- end -}}
