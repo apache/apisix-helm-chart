@@ -242,6 +242,9 @@ spec:
           {{- $_ := unset $lifecycle "preStop" }}
           {{- end }}
           {{- if and $graceful.enabled (not (hasKey $lifecycle "preStop")) }}
+          {{- if .Values.apisix.fullCustomConfig.enabled }}
+          {{- fail "automatic graceful shutdown requires generated APISIX configuration; use lifecycle.preStop with fullCustomConfig" }}
+          {{- end }}
           {{- $preStopSeconds := dig "preStopSeconds" 10 $graceful }}
           {{- $safetyMarginSeconds := dig "safetyMarginSeconds" 5 $graceful }}
           {{- if lt (int $preStopSeconds) 0 }}
@@ -253,7 +256,7 @@ spec:
           {{- if lt (int .Values.terminationGracePeriodSeconds) 0 }}
           {{- fail "terminationGracePeriodSeconds must be non-negative" }}
           {{- end }}
-          {{- $timeout := .Values.apisix.nginx.workerShutdownTimeout | toString }}
+          {{- $timeout := default "240s" .Values.apisix.nginx.workerShutdownTimeout | toString }}
           {{- if not (regexMatch "^[0-9]+s$" $timeout) }}
           {{- fail "automatic graceful shutdown requires apisix.nginx.workerShutdownTimeout in whole seconds (e.g. 240s); use lifecycle.preStop for other formats" }}
           {{- end }}

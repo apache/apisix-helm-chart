@@ -98,3 +98,15 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].lifecycle.preStop.exec.command
           value: [/bin/sh, -c, sleep 0]
+
+  - it: requires an explicit hook when full custom configuration owns the worker timeout
+    template: deployment.yaml
+    set:
+      gracefulShutdown.enabled: true
+      lifecycle.preStop: null
+      terminationGracePeriodSeconds: 300
+      apisix.fullCustomConfig.enabled: true
+      apisix.fullCustomConfig.config.nginx_config.worker_shutdown_timeout: 400s
+    asserts:
+      - failedTemplate:
+          errorPattern: 'use lifecycle.preStop with fullCustomConfig'
