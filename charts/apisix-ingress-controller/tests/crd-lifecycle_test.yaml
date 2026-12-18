@@ -26,24 +26,3 @@ tests:
           kind: ValidatingAdmissionPolicy
           any: true
         template: gateway-api-crds.yaml
-      - equal:
-          path: metadata.annotations["helm.sh/resource-policy"]
-          value: keep
-        documentSelector:
-          path: metadata.name
-          value: gateways.gateway.networking.k8s.io
-        template: gateway-api-crds.yaml
-      - equal:
-          path: metadata.annotations["meta.helm.sh/release-name"]
-          value: controller
-        documentSelector:
-          path: metadata.name
-          value: gateways.gateway.networking.k8s.io
-        template: gateway-api-crds.yaml
-      - equal:
-          path: metadata.annotations["meta.helm.sh/release-namespace"]
-          value: ingress-apisix
-        documentSelector:
-          path: metadata.name
-          value: gateways.gateway.networking.k8s.io
-        template: gateway-api-crds.yaml

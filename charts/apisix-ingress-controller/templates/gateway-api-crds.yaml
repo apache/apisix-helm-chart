@@ -29,10 +29,7 @@
 {{- end }}
 {{- $ownedByRelease := and (eq (get $existingAnnotations "meta.helm.sh/release-name") $.Release.Name) (eq (get $existingAnnotations "meta.helm.sh/release-namespace") $.Release.Namespace) }}
 {{- if or (not $existing) $ownedByRelease }}
-{{- $annotations := $object.metadata.annotations | default dict }}
-{{- $_ := set $annotations "helm.sh/resource-policy" "keep" }}
-{{- $_ := set $annotations "meta.helm.sh/release-name" $.Release.Name }}
-{{- $_ := set $annotations "meta.helm.sh/release-namespace" $.Release.Namespace }}
+{{- $annotations := merge (dict "helm.sh/resource-policy" "keep") ($object.metadata.annotations | default dict) }}
 {{- $_ := set $object.metadata "annotations" $annotations }}
 ---
 {{ toYaml $object }}
