@@ -188,3 +188,14 @@ tests:
         documentSelector:
           path: spec.podSelector.matchLabels["app.kubernetes.io/component"]
           value: data-plane
+
+  - it: preserves the release name in a long policy name
+    release:
+      name: production-gateway-edge-asia-east-private-region-one
+    set:
+      apisixNetworkPolicy.ingress.enabled: true
+    template: networkpolicy-apisix.yaml
+    asserts:
+      - equal:
+          path: metadata.name
+          value: production-gateway-edge-asia-east-private-region-one-apisix-gateway-policy
