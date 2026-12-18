@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: APISIX runtime flags
+templates:
+  - configmap.yaml
+set:
+  etcd.auth.token.enabled: false
+tests:
+  - it: renders the default runtime flags from values
+    asserts:
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: '(?m)^  enable_dev_mode: false +#'
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: '(?m)^  enable_reuseport: true +#'
+  - it: preserves old release defaults when the new fields are absent
+    set:
+      apisix.enableDevMode: null
+      apisix.enableReuseport: null
+    asserts:
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: '(?m)^  enable_dev_mode: false +#'
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: '(?m)^  enable_reuseport: true +#'
+  - it: keeps an explicit false reuseport value false
+    set:
+      apisix.enableReuseport: false
+    asserts:
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: '(?m)^  enable_reuseport: false +#'
+  - it: enables development mode explicitly
+    set:
+      apisix.enableDevMode: true
+    asserts:
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: '(?m)^  enable_dev_mode: true +#'
