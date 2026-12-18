@@ -42,6 +42,19 @@ tests:
           value: 17085
         template: configmap.yaml
 
+  - it: omits startup probes before Kubernetes 1.20
+    capabilities:
+      majorVersion: 1
+      minorVersion: 19
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].startupProbe
+        template: deployment.yaml
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+          value: /status/ready
+        template: deployment.yaml
+
   - it: keeps default probes when older values omit the probe map
     set:
       apisix.status.probes: null
@@ -152,14 +165,14 @@ tests:
       - failedTemplate:
           errorPattern: 'apisix.status.port conflicts'
 
-  - it: preserves legacy readiness when the status port conflicts with UDP stream
+  - it: permits the status TCP listener to share a port with UDP stream
     set:
       service.stream.enabled: true
       service.stream.udp: [7085]
     asserts:
       - equal:
-          path: spec.template.spec.containers[0].readinessProbe.tcpSocket.port
-          value: 9080
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+          value: /status/ready
         template: deployment.yaml
 
   - it: preserves legacy readiness on host networking

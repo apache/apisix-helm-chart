@@ -10,7 +10,7 @@ This chart bootstraps all the components needed to run Apache APISIX on a Kubern
 
 ## Health probes
 
-The status listener is enabled on the Pod IP in every generated deployment role. Startup
+When enabled, the status listener binds to the configured IP. Startup
 and liveness use `/status`; readiness uses `/status/ready`, so a temporary etcd
 outage does not itself trigger a liveness restart. `apisix.status.port` configures
 both the listener and the named container port. No Service exposes this listener.
@@ -23,19 +23,20 @@ port to opt into the new probes in those cases. For host networking, also reserv
 the port on every eligible node. The chart rejects collisions with known
 configured listeners when the status listener is explicitly enabled. Review
 custom NGINX snippets and extra containers for additional listeners.
-Set it to true only when the custom configuration defines matching `/status` and
+For fullCustomConfig, enable it only when the custom configuration defines matching `/status` and
 `/status/ready` handlers.
 Use `apisix.status.probes` to override individual Kubernetes probe fields (or set
 a probe to null). Specifying a different handler (`tcpSocket`, `exec` or `grpc`)
 replaces the default HTTP handler. Multiple handlers are rejected. The gRPC
-handler requires Kubernetes 1.27+. Startup probes require Kubernetes 1.16+.
+handler requires Kubernetes 1.27+. The chart renders startup probes on Kubernetes
+1.20 and later, where they are stable.
 
-Existing releases that use generated configuration receive the status listener and the three
-probes on upgrade. The readiness condition changes from the previous TCP check to
+Existing releases that use generated configuration receive the new probes on upgrade
+when the status listener is safe to enable. The readiness condition changes from the previous TCP check to
 `/status/ready`, which remains `503` until APISIX has loaded its configuration and discovery
 backends are ready. Roll out with the normal Helm timeout and verify the endpoint before
-shortening the timeout or changing the probe overrides. `fullCustomConfig` releases retain their previous readiness probe when
-`apisix.status.enabled` is null, preserving ownership of the runtime configuration.
+shortening the timeout or changing the probe overrides. `fullCustomConfig` releases
+retain their previous readiness probe when `apisix.status.enabled` is null.
 
 ## Prerequisites
 

@@ -536,9 +536,6 @@ GatewayProxy that does not exist.
 {{- $ports = append $ports . -}}
 {{- end -}}
 {{- end -}}
-{{- range .Values.service.stream.udp }}
-{{- $ports = append $ports . -}}
-{{- end -}}
 {{- end -}}
 {{- range $ports -}}
 {{- if eq $port (int (last (splitList ":" (toString .)))) -}}true{{- break -}}{{- end -}}
