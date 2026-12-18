@@ -8,6 +8,129 @@ You can use Apache APISIX to handle traditional north-south traffic, as well as 
 
 This chart bootstraps all the components needed to run Apache APISIX on a Kubernetes Cluster using [Helm](https://helm.sh).
 
+## Deployment modes and upgrade considerations
+
+The default is `apisix.deployment.mode=traditional`. It keeps Apache APISIX in
+one workload with the established Gateway, Admin, Control and Metrics
+Service naming scheme. Existing releases should set the mode explicitly in production so that
+an upgrade does not depend on chart defaults:
+
+```sh
+helm upgrade my-apisix apisix/apisix \
+  --namespace ingress-apisix \
+  --values production-values.yaml \
+  --set apisix.deployment.mode=traditional
+```
+
+Supply the reviewed production values file again, following the chart version
+upgrade guide; do not use `--reuse-values` across the 3.0.0 upgrade boundary.
+Before upgrading an existing release, inspect `helm get values --all` and set
+its intended mode explicitly. An implicit mode from an earlier chart default
+can be replaced when chart defaults or upgrade flags change; do not rely on a
+plain upgrade to preserve an unrecorded topology choice.
+
+The `decoupled` mode supports both the existing single-role deployment and an
+explicitly composed control-plane and data-plane deployment in one release.
+Enabling composition on an existing release changes its workloads, selectors,
+and component Service names. This can change in-cluster DNS names and can create new Services with new ClusterIP,
+NodePort or LoadBalancer allocations. Clients, Ingress backends, Gateway API
+references and monitoring integrations that use Service names must be updated.
+Helm can update the Gateway selector before the new data-plane Pods are Ready,
+leaving the Service without ready endpoints. Keeping its name and address does
+not make this a zero-downtime switch, and the chart provides no outage bound.
+Use a separate release and an explicit traffic cutover when uninterrupted
+traffic or a reversible production migration is required.
+
+To compose both planes, enable the opt-in switch:
+
+```yaml
+apisix:
+  deployment:
+    mode: decoupled
+    composition:
+      enabled: true
+```
+
+Existing releases with `mode: decoupled` and an explicit `role` keep their
+workload and Service identities until `composition.enabled` is set to `true`.
+The composed release uses `<fullname>-control-plane` and `<fullname>-data-plane`
+workloads. The Admin Service selects the control plane, and the Gateway and
+Metrics Services select the data plane. The generated Admin credentials Secret
+keeps its release-level name. Missing plane maps from older saved values use the chart defaults, so an
+upgrade with `--reuse-values` does not fail because the new maps are absent.
+
+For an intentional migration to `decoupled`, preserve the existing Gateway
+Service identity with `service.gateway.name` and keep its type, ports,
+annotations, external traffic policy and load balancer settings aligned with
+the existing Service:
+
+```yaml
+apisix:
+  deployment:
+    mode: decoupled
+    composition:
+      enabled: true
+service:
+  type: LoadBalancer
+  gateway:
+    name: my-apisix-gateway
+```
+
+For an existing Apache APISIX traditional release, the current Gateway Service
+name is `<chart fullname>-gateway`; the fullname depends on the release name,
+`nameOverride` and `fullnameOverride`. For example, release `apisix` normally
+uses `apisix-gateway`, while release `edge` normally uses `edge-apisix-gateway`.
+Read the actual name from the existing release before setting the override.
+Reusing that name lets Helm patch the
+existing Gateway Service and retain its ClusterIP or load balancer allocation
+while the data-plane workload is updated. `service.gateway.name` only covers
+the Gateway Service. Set `apisix.admin.serviceName` and `control.service.name`
+to the existing Admin and Control Service names when those Services use fixed
+NodePorts, load balancer allocations or external DNS records. The chart keeps
+the existing Admin and Control Ingress resource names while updating their
+backend Service names. Set `apisix.prometheus.serviceName` to the existing
+Metrics Service name when Prometheus integrations use a fixed Service name.
+If you set `ingress-controller.gatewayProxy.publishService`, update its
+`namespace/name` reference when the Gateway Service changes. Avoid
+`--reset-values` until you have planned the target mode and Service migration.
+
+Each plane has its own Deployment, configuration, selectors, Services, replicas,
+`autoscaling` and `podDisruptionBudget` overrides. Overrides inherit the top-level
+settings. Both planes share the release ServiceAccount and etcd credentials.
+Gateway ingress targets the data plane; Admin and Control ingress target the
+control plane. The data plane Admin API is disabled in decoupled mode, and the
+Admin Service is rendered only for the control plane. The Control Service
+selects the control plane too, even when you retain its old name. Point checks
+for per-Pod data-plane state, such as `/v1/healthcheck`, at data-plane Pods.
+Access to the Control listener from outside the Pod requires
+`control.enabled=true` and an appropriate `control.service.ip`.
+
+Disable either plane with `controlPlane.enabled` or `dataPlane.enabled`. Keep
+at least one plane enabled. Composition requires deployments without host
+networking, host ports, `fullCustomConfig` or `service.labelsOverride`. A
+custom selector can overlap the legacy traditional selector during an in-place
+topology migration. In a composed release, `podLabels` cannot replace the
+generated `app.kubernetes.io/name`, `app.kubernetes.io/instance`, or
+`app.kubernetes.io/component` selector labels. When enabled alongside the
+control plane, the bundled ingress controller uses the release's Admin Service.
+A data-plane-only release needs an explicit controller configuration if its
+controller should use an external Admin endpoint.
+
+## Decoupled deployment and migration
+
+The default `apisix.deployment.mode` is `traditional`, and `apisix.deployment.composition.enabled` is `false`. A normal upgrade therefore keeps one traditional workload. Setting `mode: decoupled` alone selects the role of that workload; it does not create two workloads. Set `composition.enabled: true` explicitly when one Helm release should render both a control plane and a data plane.
+
+Composition uses plane-specific names and selectors. Before enabling it for an existing release, decide whether clients must keep the current Service identities. Set `service.gateway.name`, `apisix.admin.serviceName`, `control.service.name`, and `apisix.prometheus.serviceName` to the existing names where applicable. These overrides let Kubernetes retain the existing Service objects, including their ClusterIP and allocated NodePorts; omitting them creates new plane-qualified Service names and can change DNS addresses. `service.labelsOverride` is intentionally rejected in composition mode because overlapping selectors can route traffic to the wrong plane.
+
+Recommended migration sequence:
+
+1. Upgrade the traditional release with `composition.enabled: false` and verify the gateway Service, Admin API, etcd data, and ingress integration.
+2. Apply the existing Service-name overrides and explicitly enable composition. Verify both planes, probes, Admin API access, GatewayProxy, and traffic before removing any old external references.
+3. Keep the same `apisix.dataEncryption` keyring in both planes and review NetworkPolicy rules when the planes use different selectors or releases.
+4. Treat rollback as a topology change. Revert `composition.enabled` and keep the Service-name overrides until the traditional workload is Ready; do not assume Helm will recreate a previously deleted Service with the same ClusterIP or NodePort.
+
+The bundled ingress integration derives the Admin Service and `publishService` from the current release. A control-plane-only composition does not publish a gateway Service, while a data plane publishes its gateway Service automatically.
+
 ## Prerequisites
 
 * Kubernetes v1.14+
@@ -569,11 +692,14 @@ key:
        secretKeys: [key1, key2, key3]
    ```
 
-   In a decoupled deployment, upgrade the data planes before the control plane.
-   When rotating your own key, first adding the new key after the current one
-   and moving it to the front in a second upgrade lets all pods learn the new
-   key before it is used to encrypt data. This does not remove the need to pause
-   other writers from step 2 until step 4 is complete.
+   For decoupled planes in separate releases, upgrade the data planes before
+   the control plane. In a composed release, Helm can roll out both planes in
+   parallel. Keep all writers paused and wait for both Deployments to complete
+   their rollouts before step 4. When using a Secret, reference a new Secret
+   name to trigger a rollout so the Pods read the updated environment variables.
+   When rotating a private key, you can first append the new key and wait for
+   every plane to roll out, then move the new key to the front in a second
+   upgrade. Keep writers paused from step 2 through step 4.
 
 4. PUT the bodies from step 2, not the result of a new GET:
 
@@ -628,6 +754,7 @@ keyring.
 | apisix.admin.ingress.tls | list | `[]` | Ingress TLS settings |
 | apisix.admin.ip | string | `"0.0.0.0"` | which ip to listen on for Apache APISIX admin API. Set to `"[::]"` when on IPv6 single stack |
 | apisix.admin.port | int | `9180` | which port to use for Apache APISIX admin API |
+| apisix.admin.serviceName | string | `""` | Override the Admin Service name. Set this to the existing Service name when composing an existing release. |
 | apisix.admin.servicePort | int | `9180` | Service port to use for Apache APISIX admin API |
 | apisix.admin.type | string | `"ClusterIP"` | admin service type |
 | apisix.customPlugins | object | `{"enabled":false,"luaPath":"/opts/custom_plugins/?.lua","plugins":[{"attrs":{},"configMap":{"mounts":[{"key":"the-file-name","path":"mount-path"}],"name":"configmap-name"},"name":"plugin-name"}]}` | Configure custom HTTP plugins from an image, extraVolumes, or a ConfigMap. |
@@ -643,6 +770,9 @@ keyring.
 | apisix.dataEncryption.secretKeys | list | `["key1"]` | Keys of the Secret `secretName` that hold the keyring, in keyring order |
 | apisix.dataEncryption.secretName | string | `""` | Name of an existing Secret that holds the keyring. Use it instead of `keyring` |
 | apisix.deleteURITailSlash | bool | `false` | Delete the '/' at the end of the URI |
+| apisix.deployment.composition | object | `{"enabled":false}` | Explicitly compose control-plane and data-plane workloads. Existing decoupled releases with an explicit role remain single-role deployments until this is enabled. |
+| apisix.deployment.controlPlane | object | `{"autoscaling":{},"enabled":true,"podDisruptionBudget":{},"replicaCount":1}` | Settings for the control plane when composition is enabled. |
+| apisix.deployment.dataPlane | object | `{"autoscaling":{},"enabled":true,"podDisruptionBudget":{},"replicaCount":2}` | Settings for the data plane when composition is enabled. |
 | apisix.deployment.mode | string | `"traditional"` | Apache APISIX deployment mode Optional: traditional, decoupled, standalone standalone is file-driven standalone: rules are read from the mounted apisix.yaml, and the default traditional role is rendered as data_plane. For API-driven standalone, keep mode traditional and set role_traditional.config_provider to yaml.  ref: https://apisix.apache.org/docs/apisix/deployment-modes/ |
 | apisix.deployment.role | string | `"traditional"` | Deployment role Optional: traditional, data_plane, control_plane  ref: https://apisix.apache.org/docs/apisix/deployment-modes/ |
 | apisix.deployment.role_traditional.config_provider | string | `"etcd"` | Config provider for the traditional role. enum: etcd, yaml |
@@ -731,6 +861,7 @@ keyring.
 | apisix.prometheus.enabled | bool | `false` | Enable Prometheus metrics. ref: https://apisix.apache.org/docs/apisix/plugins/prometheus/ |
 | apisix.prometheus.metricPrefix | string | `"apisix_"` | prefix of the metrics |
 | apisix.prometheus.path | string | `"/apisix/prometheus/metrics"` | path of the metrics endpoint |
+| apisix.prometheus.serviceName | string | `""` | Override the Metrics Service name. Set this to the existing Service name when composing an existing release. |
 | apisix.proxyCache | object | `{"cacheTtl":"10s","zones":[{"cache_levels":"1:2","disk_path":"/tmp/disk_cache_one","disk_size":"1G","memory_size":"50m","name":"disk_cache_one"},{"memory_size":"50m","name":"memory_cache"}]}` | Proxy caching configuration used by the proxy-cache plugin. |
 | apisix.proxyCache.cacheTtl | string | `"10s"` | The default caching time in disk if the upstream does not specify the cache time |
 | apisix.proxyCache.zones | list | `[{"cache_levels":"1:2","disk_path":"/tmp/disk_cache_one","disk_size":"1G","memory_size":"50m","name":"disk_cache_one"},{"memory_size":"50m","name":"memory_cache"}]` | The parameters of a cache. The `memory_size` field stores the cache index for the disk strategy and the cache content for the memory strategy; `disk_size`, `disk_path` and `cache_levels` only apply to the disk strategy. |
@@ -782,6 +913,7 @@ keyring.
 | control.service.annotations | object | `{}` | Control annotations |
 | control.service.externalIPs | list | `[]` | IPs for which nodes in the cluster will also accept traffic for the servic |
 | control.service.ip | string | `"127.0.0.1"` | which ip to listen on for Apache APISIX Control API |
+| control.service.name | string | `""` | Override the Control Service name. Set this to the existing Service name when composing an existing release. |
 | control.service.port | int | `9090` | which port to use for Apache APISIX Control API |
 | control.service.servicePort | int | `9090` | Service port to use for Apache APISIX Control API |
 | control.service.type | string | `"ClusterIP"` | Control service type |
@@ -870,13 +1002,14 @@ keyring.
 | securityContext | object | `{}` | Set the securityContext for Apache APISIX container |
 | service.externalIPs | list | `[]` | IPs for which nodes in the cluster will also accept traffic for the service |
 | service.externalTrafficPolicy | string | `"Cluster"` | Setting how the Service route external traffic. If you want to keep the client source IP, you can set this to Local, ref: https://kubernetes.io/docs/tasks/access-application-cluster/create-external-load-balancer/#preserving-the-client-source-ip |
+| service.gateway | object | `{"name":""}` | Override the gateway Service name. Set this to an existing gateway Service name during a chart migration. |
 | service.http | object | `{"additionalContainerPorts":[],"containerPort":9080,"enabled":true,"hostPort":null,"servicePort":80}` | Apache APISIX service settings for http |
 | service.http.additionalContainerPorts | list | `[]` | Support multiple http ports, See [Configuration](https://github.com/apache/apisix/blob/0bc65ea9acd726f79f80ae0abd8f50b7eb172e3d/conf/config-default.yaml#L24) |
 | service.http.containerPort | int | `9080` | Container port APISIX listens on for HTTP traffic |
 | service.http.enabled | bool | `true` | Enable plain HTTP listeners |
 | service.http.hostPort | number | `nil` | Bind the APISIX HTTP container port to a host port. |
 | service.http.servicePort | int | `80` | Kubernetes service port for HTTP traffic |
-| service.labelsOverride | object | `{}` | Override default labels assigned to Apache APISIX gateway resources |
+| service.labelsOverride | object | `{}` | Override default labels assigned to Apache APISIX gateway resources. This is not supported when composing control and data planes. |
 | service.stream | object | `{"enabled":false,"tcp":[],"udp":[]}` | Apache APISIX service settings for stream. L4 proxy (TCP/UDP) |
 | service.stream.enabled | bool | `false` | Enable the stream (L4 proxy) subsystem |
 | service.stream.tcp | list | `[]` | TCP proxy port list, element format: port number, or a map with `addr` and optional `tls` / `tls_passthrough` |

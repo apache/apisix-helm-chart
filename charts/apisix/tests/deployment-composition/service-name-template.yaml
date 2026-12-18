@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: Apache-2.0
+etcd:
+  auth:
+    token:
+      enabled: false
+apisix:
+  deployment:
+    mode: decoupled
+    composition:
+      enabled: true
+  admin:
+    serviceName: '{{ include "apisix.fullname" . }}-{{ base .Template.Name | trimSuffix ".yaml" }}'
+    ingress:
+      enabled: true
+      hosts:
+        - host: admin.example.com
+          paths: ["/"]
+ingress-controller:
+  enabled: true

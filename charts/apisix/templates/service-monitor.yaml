@@ -14,11 +14,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-{{- if .Values.metrics.serviceMonitor.enabled }}
+{{- define "apisix.serviceMonitor" -}}
+{{- if and .Values.metrics.serviceMonitor.enabled (or (not (include "apisix.deployment.composed" .)) (eq .componentRole "data_plane")) }}
+{{- $root := .rootContext | default . -}}
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
-  name: {{ .Values.metrics.serviceMonitor.name | default (include "apisix.fullname" .) }}
+  name: {{ .Values.metrics.serviceMonitor.name | default (include "apisix.fullname" $root) }}
   namespace: {{ .Values.metrics.serviceMonitor.namespace | default .Release.Namespace }}
   labels:
     {{- include "apisix.labels" . | nindent 4 }}
@@ -42,3 +44,6 @@ spec:
     path: {{ .Values.apisix.prometheus.path }}
     interval: {{ .Values.metrics.serviceMonitor.interval }}
 {{- end }}
+{{- end }}
+
+{{ include "apisix.renderPlanes" (dict "template" "apisix.serviceMonitor" "root" .) }}
