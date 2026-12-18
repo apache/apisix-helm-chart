@@ -107,4 +107,4 @@ tests:
     asserts:
       - equal:
           path: metadata.name
-          value: production-gateway-edge-asia-east-private-region-one-apisix-etcd-policy
+          value: production-gateway-edge-asia-east-private-b206ad2a-etcd-policy

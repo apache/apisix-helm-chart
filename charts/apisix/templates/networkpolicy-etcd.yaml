@@ -21,10 +21,19 @@ limitations under the License.
 {{- if .Values.etcd.networkPolicy.enabled -}}
 {{- fail "etcdNetworkPolicy requires etcd.networkPolicy.enabled=false: exactly one owner must manage etcd policies" -}}
 {{- end -}}
+{{- $policySuffix := "etcd-policy" -}}
+{{- $fullName := include "apisix.fullname" . -}}
+{{- $maxNameLength := sub 63 (add 1 (len $policySuffix)) | int -}}
+{{- $renderedPolicyName := $fullName -}}
+{{- if gt (len $fullName) $maxNameLength -}}
+{{- $hash := sha256sum $fullName | trunc 8 -}}
+{{- $prefixLength := sub $maxNameLength (add 1 (len $hash)) | int -}}
+{{- $renderedPolicyName = printf "%s-%s" ($fullName | trunc $prefixLength | trimSuffix "-") $hash -}}
+{{- end -}}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: {{ include "apisix.fullname" . }}-etcd-policy
+  name: {{ printf "%s-%s" $renderedPolicyName $policySuffix }}
   namespace: {{ include "common.names.namespace" .Subcharts.etcd | quote }}
 spec:
   podSelector:
