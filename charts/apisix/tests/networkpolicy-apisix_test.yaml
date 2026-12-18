@@ -122,6 +122,21 @@ tests:
           path: metadata.name
           value: apisix-data-plane-gateway-policy
 
+  - it: renders policies only for enabled composed planes
+    set:
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+      apisix.deployment.controlPlane.enabled: false
+      apisixNetworkPolicy.ingress.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: networkpolicy-apisix.yaml
+      - equal:
+          path: spec.podSelector.matchLabels["app.kubernetes.io/component"]
+          value: data-plane
+        template: networkpolicy-apisix.yaml
+
   - it: keeps composed policy names distinct when the release contains a plane suffix
     release:
       name: gateway-control-plane

@@ -69,7 +69,7 @@ spec:
 {{- $mode := get $deployment "mode" | default "traditional" -}}
 {{- if and (eq $mode "decoupled") (get $composition "enabled" | default false) }}
 {{- range $key, $name := dict "controlPlane" "control-plane" "dataPlane" "data-plane" -}}
-{{- $plane := get $composition $key | default dict -}}
+{{- $plane := get $deployment $key | default dict -}}
 {{- $enabled := true -}}
 {{- if hasKey $plane "enabled" }}{{- $enabled = $plane.enabled -}}{{- end -}}
 {{- if $enabled -}}
