@@ -116,6 +116,21 @@ control plane, the bundled ingress controller uses the release's Admin Service.
 A data-plane-only release needs an explicit controller configuration if its
 controller should use an external Admin endpoint.
 
+## Decoupled deployment and migration
+
+The default `apisix.deployment.mode` is `traditional`, and `apisix.deployment.composition.enabled` is `false`. A normal upgrade therefore keeps one traditional workload. Setting `mode: decoupled` alone selects the role of that workload; it does not create two workloads. Set `composition.enabled: true` explicitly when one Helm release should render both a control plane and a data plane.
+
+Composition uses plane-specific names and selectors. Before enabling it for an existing release, decide whether clients must keep the current Service identities. Set `service.gateway.name`, `apisix.admin.serviceName`, `control.service.name`, and `apisix.prometheus.serviceName` to the existing names where applicable. These overrides let Kubernetes retain the existing Service objects, including their ClusterIP and allocated NodePorts; omitting them creates new plane-qualified Service names and can change DNS addresses. `service.labelsOverride` is intentionally rejected in composition mode because overlapping selectors can route traffic to the wrong plane.
+
+Recommended migration sequence:
+
+1. Upgrade the traditional release with `composition.enabled: false` and verify the gateway Service, Admin API, etcd data, and ingress integration.
+2. Apply the existing Service-name overrides and explicitly enable composition. Verify both planes, probes, Admin API access, GatewayProxy, and traffic before removing any old external references.
+3. Keep the same `apisix.dataEncryption` keyring in both planes and review NetworkPolicy rules when the planes use different selectors or releases.
+4. Treat rollback as a topology change. Revert `composition.enabled` and keep the Service-name overrides until the traditional workload is Ready; do not assume Helm will recreate a previously deleted Service with the same ClusterIP or NodePort.
+
+The bundled ingress integration derives the Admin Service and `publishService` from the current release. A control-plane-only composition does not publish a gateway Service, while a data plane publishes its gateway Service automatically.
+
 ## Prerequisites
 
 * Kubernetes v1.14+
