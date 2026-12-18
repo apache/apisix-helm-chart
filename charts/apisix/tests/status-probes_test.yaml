@@ -152,6 +152,16 @@ tests:
       - failedTemplate:
           errorPattern: 'apisix.status.port conflicts'
 
+  - it: preserves legacy readiness when the status port conflicts with UDP stream
+    set:
+      service.stream.enabled: true
+      service.stream.udp: [7085]
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.tcpSocket.port
+          value: 9080
+        template: deployment.yaml
+
   - it: preserves legacy readiness on host networking
     set:
       hostNetwork: true
