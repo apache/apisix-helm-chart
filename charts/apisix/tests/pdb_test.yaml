@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: APISIX disruption budget
+templates:
+  - pdb.yaml
+set:
+  podDisruptionBudget.enabled: true
+tests:
+  - it: keeps the default budget
+    asserts: &defaultBudget
+      - equal:
+          path: spec.minAvailable
+          value: 90%
+      - notExists:
+          path: spec.maxUnavailable
+  - it: keeps the effective budget when reusing both old defaults
+    set:
+      podDisruptionBudget.maxUnavailable: 1
+    asserts: *defaultBudget
+  - it: preserves an existing custom minimum when both fields appear in old values
+    set:
+      podDisruptionBudget.minAvailable: 80%
+      podDisruptionBudget.maxUnavailable: 1
+    asserts:
+      - equal:
+          path: spec.minAvailable
+          value: 80%
+      - notExists:
+          path: spec.maxUnavailable
+  - it: keeps the old maximum fallback for a numeric zero minimum when both fields are present
+    set:
+      podDisruptionBudget.minAvailable: 0
+      podDisruptionBudget.maxUnavailable: 1
+    asserts:
+      - equal:
+          path: spec.maxUnavailable
+          value: 1
+      - notExists:
+          path: spec.minAvailable
+  - it: rejects both fields when strict validation is explicitly enabled
+    set:
+      podDisruptionBudget.minAvailable: 80%
+      podDisruptionBudget.maxUnavailable: 1
+      podDisruptionBudget.strictValidation: true
+    asserts:
+      - failedTemplate:
+          errorPattern: 'requires exactly one'
+  - it: retains the existing 80 percent budget after explicitly clearing maxUnavailable
+    set:
+      podDisruptionBudget.minAvailable: 80%
+      podDisruptionBudget.maxUnavailable: null
+    asserts:
+      - equal:
+          path: spec.minAvailable
+          value: 80%
+      - notExists:
+          path: spec.maxUnavailable
+  - it: keeps zero as a minimum available count
+    set:
+      podDisruptionBudget.minAvailable: 0
+      podDisruptionBudget.maxUnavailable: null
+      podDisruptionBudget.strictValidation: true
+    asserts:
+      - equal:
+          path: spec.minAvailable
+          value: 0
+      - notExists:
+          path: spec.maxUnavailable
+  - it: keeps zero as a maximum unavailable count
+    set:
+      podDisruptionBudget.minAvailable: null
+      podDisruptionBudget.maxUnavailable: 0
+    asserts:
+      - equal:
+          path: spec.maxUnavailable
+          value: 0
+      - notExists:
+          path: spec.minAvailable
+  - it: keeps percentages as strings for maxUnavailable
+    set:
+      podDisruptionBudget.minAvailable: null
+      podDisruptionBudget.maxUnavailable: 25%
+    asserts:
+      - equal:
+          path: spec.maxUnavailable
+          value: 25%
+      - notExists:
+          path: spec.minAvailable
+  - it: rejects percentages over 100
+    set:
+      podDisruptionBudget.minAvailable: 101%
+    asserts:
+      - failedTemplate:
+          errorPattern: 'at most 100%'
+  - it: retains a count stored as a quoted string in older values
+    set:
+      podDisruptionBudget.minAvailable: '2'
+    asserts:
+      - equal:
+          path: spec.minAvailable
+          value: 2

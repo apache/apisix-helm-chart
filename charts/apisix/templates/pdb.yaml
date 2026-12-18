@@ -27,10 +27,28 @@ metadata:
   labels:
     {{- include "apisix.labels" . | nindent 4 }}
 spec:
-{{- if .Values.podDisruptionBudget.minAvailable }}
-  minAvailable: {{ .Values.podDisruptionBudget.minAvailable }}
+{{- $budget := .Values.podDisruptionBudget }}
+{{- $min := not (eq $budget.minAvailable nil) }}
+{{- $max := not (eq $budget.maxUnavailable nil) }}
+{{- if or (not (or $min $max)) (and $budget.strictValidation $min $max) }}
+{{- fail "podDisruptionBudget requires exactly one of minAvailable and maxUnavailable (set the other to null)" }}
+{{- end }}
+{{- /* Preserve the legacy truthiness check when both fields are present. */}}
+{{- $useMin := and $min (or (not $max) (not (empty $budget.minAvailable))) }}
+{{- $value := ternary $budget.minAvailable $budget.maxUnavailable $useMin }}
+{{- if not (regexMatch "^[0-9]+%?$" (toString $value)) }}
+{{- fail "podDisruptionBudget must be a non-negative integer or percentage" }}
+{{- end }}
+{{- if and (hasSuffix "%" (toString $value)) (gt (trimSuffix "%" (toString $value) | int) 100) }}
+{{- fail "podDisruptionBudget percentages must be at most 100%" }}
+{{- end }}
+{{- if not (hasSuffix "%" (toString $value)) }}
+  {{- $value = int64 $value }}
+{{- end }}
+{{- if $useMin }}
+  minAvailable: {{ $value | toJson }}
 {{- else }}
-  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  maxUnavailable: {{ $value | toJson }}
 {{- end }}
   selector:
     matchLabels:
