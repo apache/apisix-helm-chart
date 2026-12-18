@@ -592,4 +592,3 @@ may follow it, so that data encrypted with them can still be decrypted.
 {{- define "apisix.service.gatewayName" -}}
 {{- printf "%s-gateway" (include "apisix.fullname" .) -}}
 {{- end -}}
-
