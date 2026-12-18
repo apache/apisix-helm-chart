@@ -47,6 +47,13 @@ podSecurityContext: {}
   # fsGroup: 2000
 # -- Number of seconds Kubernetes waits for Apache APISIX to terminate gracefully
 terminationGracePeriodSeconds: 30
+
+# -- Opt-in endpoint-drain hook. Clear lifecycle.preStop to use it.
+gracefulShutdown:
+  enabled: false
+  preStopSeconds: 10
+  # -- Time reserved beyond preStop and nginx workerShutdownTimeout.
+  safetyMarginSeconds: 5
 # -- Set the securityContext for Apache APISIX container
 securityContext: {}
   # capabilities:

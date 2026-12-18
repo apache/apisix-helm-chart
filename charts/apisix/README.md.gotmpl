@@ -8,6 +8,35 @@ You can use Apache APISIX to handle traditional north-south traffic, as well as 
 
 This chart bootstraps all the components needed to run Apache APISIX on a Kubernetes Cluster using [Helm](https://helm.sh).
 
+## Graceful shutdown
+
+Existing releases keep their configured termination grace period and lifecycle
+hooks. The default remains a 30-second grace period with a `sleep 30` hook.
+To opt in to the generated drain hook, apply the following values.
+
+```yaml
+terminationGracePeriodSeconds: 300
+gracefulShutdown:
+  enabled: true
+lifecycle:
+  preStop: null
+```
+
+The generated hook gives endpoint removal time to propagate. Kubernetes then sends the
+image's stop signal (`SIGQUIT` for the official APISIX image) and NGINX drains
+active requests. The grace period must cover the hook, the worker shutdown
+timeout (`apisix.nginx.workerShutdownTimeout`) and the safety margin. The
+example gives the default 10-second hook, 240-second worker timeout and 5-second
+margin at least 255 seconds in total. Choose the timeout for your workload.
+
+For `apisix.fullCustomConfig`, set `lifecycle.preStop` and size the grace period
+using the worker timeout in your own configuration.
+
+A configured `lifecycle.preStop` takes precedence. If you retain a custom hook,
+you can retain its existing values and continue to manage its time budget.
+When opting in, the generated hook cannot affect Pods already running with a
+previous revision. Test a subsequent rollout to verify the new settings.
+
 ## Prerequisites
 
 * Kubernetes v1.14+
