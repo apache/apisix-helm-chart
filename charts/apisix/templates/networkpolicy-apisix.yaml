@@ -14,20 +14,31 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 */}}
+{{- define "apisix.networkPolicy" -}}
 {{- $policy := .Values.apisixNetworkPolicy | default dict -}}
 {{- $ingress := $policy.ingress | default dict -}}
 {{- $egress := $policy.egress | default dict -}}
 {{- if or $ingress.enabled $egress.enabled }}
-
+{{- $fullName := include "apisix.fullname" . -}}
+{{- $policyName := $fullName -}}
+{{- if and .componentName .rootContext (eq $fullName (include "apisix.fullname" .rootContext)) -}}
+{{- $policyName = printf "%s-%s" $fullName .componentName -}}
+{{- end -}}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: {{ include "apisix.fullname" . | trunc 48 | trimSuffix "-" }}-gateway-policy
+  name: {{ $policyName | trunc 48 | trimSuffix "-" }}-gateway-policy
   namespace: {{ .Release.Namespace }}
 spec:
   podSelector:
     matchLabels:
+      {{- if .componentName }}
+      app.kubernetes.io/name: {{ include "apisix.name" . }}
+      app.kubernetes.io/instance: Composed-{{ $fullName }}
+      app.kubernetes.io/component: {{ .componentName }}
+      {{- else }}
       {{- include "apisix.selectorLabels" . | nindent 6 }}
+      {{- end }}
 
   policyTypes:
     {{- if $ingress.enabled }}
@@ -42,4 +53,27 @@ spec:
   {{- if $egress.enabled }}
   egress: {{- $egress.rules | default list | toYaml | nindent 4 }}
   {{- end }}
+{{- end }}
+{{- end }}
+
+{{- $apisix := index .Values "apisix" | default dict -}}
+{{- $deployment := get $apisix "deployment" | default dict -}}
+{{- $composition := get $deployment "composition" | default dict -}}
+{{- $mode := get $deployment "mode" | default "traditional" -}}
+{{- if and (eq $mode "decoupled") (get $composition "enabled" | default false) }}
+{{- range $key, $name := dict "controlPlane" "control-plane" "dataPlane" "data-plane" -}}
+{{- $plane := get $composition $key | default dict -}}
+{{- $enabled := true -}}
+{{- if hasKey $plane "enabled" }}{{- $enabled = $plane.enabled -}}{{- end -}}
+{{- if $enabled -}}
+{{- $ctx := deepCopy (omit $ "Subcharts") -}}
+{{- $_ := set $ctx "componentName" $name -}}
+{{- $_ := set $ctx "componentRole" (replace "-" "_" $name) -}}
+{{- $_ := set $ctx "rootContext" $ -}}
+---
+{{ include "apisix.networkPolicy" $ctx }}
+{{ end }}
+{{- end }}
+{{- else }}
+{{ include "apisix.networkPolicy" . }}
 {{- end }}

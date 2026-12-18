@@ -87,3 +87,63 @@ tests:
           path: spec.template.metadata.labels
           content: *labels
         template: deployment.yaml
+
+  - it: creates one policy per enabled composed plane
+    release:
+      name: apisix
+    set:
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+      apisixNetworkPolicy.ingress.enabled: true
+      apisixNetworkPolicy.ingress.rules: []
+    asserts:
+      - hasDocuments:
+          count: 2
+        template: networkpolicy-apisix.yaml
+      - equal:
+          path: metadata.name
+          value: apisix-control-plane-gateway-policy
+        template: networkpolicy-apisix.yaml
+        documentSelector:
+          path: metadata.name
+          value: apisix-control-plane-gateway-policy
+      - equal:
+          path: spec.podSelector.matchLabels["app.kubernetes.io/component"]
+          value: control-plane
+        template: networkpolicy-apisix.yaml
+        documentSelector:
+          path: metadata.name
+          value: apisix-control-plane-gateway-policy
+      - equal:
+          path: spec.podSelector.matchLabels["app.kubernetes.io/component"]
+          value: data-plane
+        template: networkpolicy-apisix.yaml
+        documentSelector:
+          path: metadata.name
+          value: apisix-data-plane-gateway-policy
+
+  - it: keeps composed policy names distinct when the release contains a plane suffix
+    release:
+      name: gateway-control-plane
+    set:
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+      apisixNetworkPolicy.ingress.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 2
+        template: networkpolicy-apisix.yaml
+      - equal:
+          path: metadata.name
+          value: gateway-control-plane-apisix-control-plane-gateway-policy
+        template: networkpolicy-apisix.yaml
+        documentSelector:
+          path: metadata.name
+          value: gateway-control-plane-apisix-control-plane-gateway-policy
+      - equal:
+          path: metadata.name
+          value: gateway-control-plane-apisix-data-plane-gateway-policy
+        template: networkpolicy-apisix.yaml
+        documentSelector:
+          path: metadata.name
+          value: gateway-control-plane-apisix-data-plane-gateway-policy
