@@ -24,10 +24,27 @@ limitations under the License.
 {{- if and .componentName .rootContext (eq $fullName (include "apisix.fullname" .rootContext)) -}}
 {{- $policyName = printf "%s-%s" $fullName .componentName -}}
 {{- end -}}
+{{- $policySuffix := "gateway-policy" -}}
+{{- $maxNameLength := sub 63 (add 1 (len $policySuffix)) | int -}}
+{{- $renderedPolicyName := $policyName -}}
+{{- if gt (len $policyName) $maxNameLength -}}
+{{- $hash := sha256sum $policyName | trunc 8 -}}
+{{- $componentSuffix := "" -}}
+{{- $hashInput := $policyName -}}
+{{- $prefixSource := $policyName -}}
+{{- if .componentName -}}
+{{- $componentSuffix = printf "-%s" .componentName -}}
+{{- $hashInput = $policyName -}}
+{{- $prefixSource = $fullName -}}
+{{- end -}}
+{{- $prefixLength := sub $maxNameLength (add 1 (len $hash)) | int -}}
+{{- $prefixLength = sub $prefixLength (len $componentSuffix) | int -}}
+{{- $renderedPolicyName = printf "%s-%s%s" ($prefixSource | trunc $prefixLength | trimSuffix "-") $hash $componentSuffix -}}
+{{- end -}}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: {{ $policyName }}-gateway-policy
+  name: {{ printf "%s-%s" $renderedPolicyName $policySuffix }}
   namespace: {{ .Release.Namespace }}
 spec:
   podSelector:
