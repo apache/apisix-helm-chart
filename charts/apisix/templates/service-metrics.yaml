@@ -23,7 +23,7 @@ metadata:
     {{- include "apisix.labels" . | nindent 4 }}
     app.kubernetes.io/service: apisix-prometheus-metrics
 spec:
-  type: ClusterIP
+  type: {{ get (.Values.apisix.prometheus.service | default dict) "type" | default "ClusterIP" }}
   ports:
   - name: prometheus
     port: {{ .Values.apisix.prometheus.containerPort }}
