@@ -3,6 +3,8 @@ suite: APISIX status listener and probes
 release:
   name: apisix
   namespace: gateway
+set:
+  etcd.auth.token.enabled: false
 tests:
   - it: exposes the status listener and HTTP probes for generated traditional configuration
     set:
@@ -173,6 +175,18 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].readinessProbe.httpGet.path
           value: /status/ready
+        template: deployment.yaml
+
+  - it: preserves legacy readiness when the new listener would only bind to loopback
+    set:
+      apisix.status.ip: 127.0.0.1
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.tcpSocket.port
+          value: 9080
+        template: deployment.yaml
+      - notExists:
+          path: spec.template.spec.containers[0].startupProbe
         template: deployment.yaml
 
   - it: preserves legacy readiness on host networking

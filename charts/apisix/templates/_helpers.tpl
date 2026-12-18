@@ -546,7 +546,12 @@ GatewayProxy that does not exist.
 {{- define "apisix.status.enabled" -}}
 {{- $status := .Values.apisix.status | default dict -}}
 {{- if kindIs "invalid" $status.enabled -}}
-{{- if and (not .Values.apisix.fullCustomConfig.enabled) (or (include "apisix.status.legacyListener" .) (and (not .Values.hostNetwork) (not (include "apisix.status.portConflict" .)))) -}}true{{- end -}}
+{{- $statusIP := default "127.0.0.1" $status.ip -}}
+{{- $loopback := or (hasPrefix "127." $statusIP) (has $statusIP (list "localhost" "::1" "[::1]")) -}}
+{{- $canAddListener := and (not .Values.apisix.fullCustomConfig.enabled) (not .Values.hostNetwork) (not $loopback) (not (include "apisix.status.portConflict" .)) -}}
+{{- if and (not .Values.apisix.fullCustomConfig.enabled) (or (include "apisix.status.legacyListener" .) $canAddListener) -}}
+true
+{{- end -}}
 {{- else if $status.enabled -}}
 {{- if and (not .Values.apisix.fullCustomConfig.enabled) (include "apisix.status.portConflict" .) -}}
 {{- fail "apisix.status.port conflicts with a configured APISIX listener; choose a different status port" -}}
