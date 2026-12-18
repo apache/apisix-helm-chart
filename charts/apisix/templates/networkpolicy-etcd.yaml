@@ -24,7 +24,7 @@ limitations under the License.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: {{ include "apisix.fullname" . | trunc 51 | trimSuffix "-" }}-etcd-policy
+  name: {{ include "apisix.fullname" . }}-etcd-policy
   namespace: {{ include "common.names.namespace" .Subcharts.etcd | quote }}
 spec:
   podSelector:
