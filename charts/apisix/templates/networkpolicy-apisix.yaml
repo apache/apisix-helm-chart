@@ -30,11 +30,9 @@ limitations under the License.
 {{- if gt (len $policyName) $maxNameLength -}}
 {{- $hash := sha256sum $policyName | trunc 8 -}}
 {{- $componentSuffix := "" -}}
-{{- $hashInput := $policyName -}}
 {{- $prefixSource := $policyName -}}
 {{- if .componentName -}}
 {{- $componentSuffix = printf "-%s" .componentName -}}
-{{- $hashInput = $policyName -}}
 {{- $prefixSource = $fullName -}}
 {{- end -}}
 {{- $prefixLength := sub $maxNameLength (add 1 (len $hash)) | int -}}
