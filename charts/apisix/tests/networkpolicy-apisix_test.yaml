@@ -1,0 +1,201 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: APISIX network isolation
+templates:
+  - networkpolicy-apisix.yaml
+  - deployment.yaml
+  - configmap.yaml
+set:
+  etcd.auth.token.enabled: false
+tests:
+  - it: adds no policy by default even with custom listeners
+    set: &listeners
+      service.http.containerPort: 9088
+      service.http.additionalContainerPorts: [{port: 9089}]
+      service.stream.enabled: true
+      service.stream.tcp: [9108]
+      service.stream.udp: [9208]
+    template: networkpolicy-apisix.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: adds no policy when the entire policy map is absent
+    set:
+      apisixNetworkPolicy: null
+    template: networkpolicy-apisix.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: passes through ingress rules for custom HTTP and TCP and UDP stream listeners
+    set:
+      <<: *listeners
+      apisixNetworkPolicy.ingress.enabled: true
+      apisixNetworkPolicy.ingress.rules: &ingressRules
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                  team: trusted
+          ports:
+            - {port: 9088, protocol: TCP}
+            - {port: 9089, protocol: TCP}
+            - {port: 9108, protocol: TCP}
+            - {port: 9208, protocol: UDP}
+    template: networkpolicy-apisix.yaml
+    asserts:
+      - equal:
+          path: spec.policyTypes
+          value: [Ingress]
+      - equal:
+          path: spec.ingress
+          value: *ingressRules
+      - notExists:
+          path: spec.egress
+  - it: isolates egress independently with an empty deny-all rule list
+    set:
+      apisixNetworkPolicy.egress.enabled: true
+      apisixNetworkPolicy.egress.rules: null
+    template: networkpolicy-apisix.yaml
+    asserts:
+      - equal:
+          path: spec.policyTypes
+          value: [Egress]
+      - equal:
+          path: spec.egress
+          value: []
+      - notExists:
+          path: spec.ingress
+  - it: applies both directions to the labels used by the APISIX workload
+    set:
+      apisixNetworkPolicy.ingress.enabled: true
+      apisixNetworkPolicy.egress.enabled: true
+      apisixNetworkPolicy.egress.rules: [{}]
+      service.labelsOverride: &labels
+        app: gateway-workload
+    asserts:
+      - equal:
+          path: spec.policyTypes
+          value: [Ingress, Egress]
+        template: networkpolicy-apisix.yaml
+      - equal:
+          path: spec.egress
+          value: [{}]
+        template: networkpolicy-apisix.yaml
+      - equal:
+          path: spec.podSelector.matchLabels
+          value: *labels
+        template: networkpolicy-apisix.yaml
+      - isSubset:
+          path: spec.template.metadata.labels
+          content: *labels
+        template: deployment.yaml
+
+  - it: creates one policy per enabled composed plane
+    release:
+      name: apisix
+    set:
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+      apisixNetworkPolicy.ingress.enabled: true
+      apisixNetworkPolicy.ingress.rules: []
+    asserts:
+      - hasDocuments:
+          count: 2
+        template: networkpolicy-apisix.yaml
+      - equal:
+          path: metadata.name
+          value: apisix-control-plane-gateway-policy
+        template: networkpolicy-apisix.yaml
+        documentSelector:
+          path: metadata.name
+          value: apisix-control-plane-gateway-policy
+      - equal:
+          path: spec.podSelector.matchLabels["app.kubernetes.io/component"]
+          value: control-plane
+        template: networkpolicy-apisix.yaml
+        documentSelector:
+          path: metadata.name
+          value: apisix-control-plane-gateway-policy
+      - equal:
+          path: spec.podSelector.matchLabels["app.kubernetes.io/component"]
+          value: data-plane
+        template: networkpolicy-apisix.yaml
+        documentSelector:
+          path: metadata.name
+          value: apisix-data-plane-gateway-policy
+
+  - it: renders policies only for enabled composed planes
+    set:
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+      apisix.deployment.controlPlane.enabled: false
+      apisixNetworkPolicy.ingress.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: networkpolicy-apisix.yaml
+      - equal:
+          path: spec.podSelector.matchLabels["app.kubernetes.io/component"]
+          value: data-plane
+        template: networkpolicy-apisix.yaml
+
+  - it: keeps composed policy names distinct when the release contains a plane suffix
+    release:
+      name: gateway-control-plane
+    set:
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+      apisixNetworkPolicy.ingress.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 2
+        template: networkpolicy-apisix.yaml
+      - equal:
+          path: metadata.name
+          value: gateway-control-plane-apisix-control-plane-gateway-policy
+        template: networkpolicy-apisix.yaml
+        documentSelector:
+          path: metadata.name
+          value: gateway-control-plane-apisix-control-plane-gateway-policy
+      - equal:
+          path: metadata.name
+          value: gateway-control-plane-apisix-data-plane-gateway-policy
+        template: networkpolicy-apisix.yaml
+        documentSelector:
+          path: metadata.name
+          value: gateway-control-plane-apisix-data-plane-gateway-policy
+
+  - it: keeps plane suffixes distinct for a long release name
+    release:
+      name: gateway-production-eastus-primary-cluster
+    set:
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+      apisixNetworkPolicy.ingress.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 2
+        template: networkpolicy-apisix.yaml
+      - matchRegex:
+          path: metadata.name
+          pattern: '-control-plane-gateway-policy$'
+        template: networkpolicy-apisix.yaml
+        documentSelector:
+          path: spec.podSelector.matchLabels["app.kubernetes.io/component"]
+          value: control-plane
+      - matchRegex:
+          path: metadata.name
+          pattern: '-data-plane-gateway-policy$'
+        template: networkpolicy-apisix.yaml
+        documentSelector:
+          path: spec.podSelector.matchLabels["app.kubernetes.io/component"]
+          value: data-plane
+
+  - it: preserves the release name in a long policy name
+    release:
+      name: production-gateway-edge-asia-east-private-region-one
+    set:
+      apisixNetworkPolicy.ingress.enabled: true
+    template: networkpolicy-apisix.yaml
+    asserts:
+      - equal:
+          path: metadata.name
+          value: production-gateway-edge-asia-east-priva-b206ad2a-gateway-policy
