@@ -8,6 +8,26 @@ You can use Apache APISIX to handle traditional north-south traffic, as well as 
 
 This chart bootstraps all the components needed to run Apache APISIX on a Kubernetes Cluster using [Helm](https://helm.sh).
 
+## Use an etcd CA without enabling gateway HTTPS
+
+For server-authenticated etcd TLS, set `etcd.auth.tls.enabled=true`, `caSecret`
+and `caFilename`, and use HTTPS for external endpoints. Gateway HTTPS can stay
+disabled. Client certificates are configured separately for mTLS.
+
+APISIX uses a shared trust bundle for etcd and other outbound TLS connections.
+The chart adds the etcd CA to the existing APISIX CA when
+`apisix.ssl.existingCASecret` is active. Otherwise it retains the image's system
+roots by default. `etcd.auth.tls.includeSystemCA` explicitly controls whether to
+include the system roots, and `systemCAPath` selects their location in custom
+images. For `apisix.fullCustomConfig`, set `apisix.ssl.ssl_trusted_certificate`
+to `/var/run/apisix-etcd-ca/bundle.pem` in the supplied configuration.
+
+The entrypoint builds the bundle on a writable `emptyDir` at Pod startup. After
+updating the CA Secret, restart the APISIX workload to rebuild the bundle. For a
+CA rollover, put both CAs in the Secret and roll the Pods before rotating the
+etcd server certificate. Remove the old CA and roll the Pods again after all
+servers use the new certificate.
+
 ## Prerequisites
 
 * Kubernetes v1.14+
@@ -403,16 +423,13 @@ certificates are optional: leave `existingSecret`, `certFilename` and
 For example, to connect to an IP endpoint using a CA stored in a Secret:
 
 ```yaml
-apisix:
-  ssl:
-    enabled: true
-    existingCASecret: etcd-ca
-    certCAFilename: ca.crt
 etcd:
   enabled: false
   auth:
     tls:
       enabled: true
+      caSecret: etcd-ca
+      caFilename: ca.crt
       existingSecret: ""
       certFilename: ""
       certKeyFilename: ""
@@ -438,7 +455,7 @@ For mTLS, keep `etcd.auth.tls.enabled: true` and set `existingSecret`,
 `certFilename` and `certKeyFilename` under `etcd.auth.tls`. The certificate and key
 must be configured together. When TLS is enabled, a non-empty `existingSecret`
 is mounted at `/etcd-ssl`, including when certificate paths are supplied through
-`apisix.fullCustomConfig`. The CA Secret above is configured separately.
+`apisix.fullCustomConfig`. The CA Secret above is configured separately from optional client certificates.
 
 With `etcd.auth.tls.enabled: false`, the APISIX etcd TLS settings and
 client-certificate mount are omitted as before. This flag does not rewrite

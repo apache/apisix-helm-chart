@@ -82,7 +82,32 @@ spec:
             {{- . | toYaml | nindent 12 }}
           {{- end }}
           image: "{{ .Values.image.repository }}:{{ default .Chart.AppVersion .Values.image.tag }}"
-          {{- if eq .Values.apisix.deployment.mode "standalone" }}
+          {{- if and .Values.etcd.auth.tls.enabled .Values.etcd.auth.tls.caSecret }}
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              {{- $upstreamCA := and .Values.apisix.ssl.enabled .Values.apisix.ssl.existingCASecret }}
+              {{- $includeSystemCA := not $upstreamCA }}
+              {{- if ne .Values.etcd.auth.tls.includeSystemCA nil }}
+              {{- $includeSystemCA = .Values.etcd.auth.tls.includeSystemCA }}
+              {{- end }}
+              {
+                {{- if $includeSystemCA }}
+                cat -- '{{ .Values.etcd.auth.tls.systemCAPath | default "/etc/ssl/certs/ca-certificates.crt" | replace "'" "'\"'\"'" }}'
+                printf '\n'
+                {{- end }}
+                cat -- '/etcd-ca/{{ .Values.etcd.auth.tls.caFilename | default "ca.crt" | replace "'" "'\"'\"'" }}'
+                printf '\n'
+                {{- if $upstreamCA }}
+                cat -- '/usr/local/apisix/conf/ssl/{{ .Values.apisix.ssl.certCAFilename | replace "'" "'\"'\"'" }}'
+                printf '\n'
+                {{- end }}
+              } > /var/run/apisix-etcd-ca/bundle.pem
+              {{- if eq .Values.apisix.deployment.mode "standalone" }}
+              ln -s /apisix-config/apisix.yaml /usr/local/apisix/conf/apisix.yaml
+              {{- end }}
+              exec /docker-entrypoint.sh docker-start
+          {{- else if eq .Values.apisix.deployment.mode "standalone" }}
           command: ["sh", "-c","ln -s /apisix-config/apisix.yaml /usr/local/apisix/conf/apisix.yaml && exec /docker-entrypoint.sh docker-start"]
           {{- end }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
@@ -232,6 +257,13 @@ spec:
             {{- toYaml . | nindent 12 }}
           {{- end }}
           volumeMounts:
+          {{- if and .Values.etcd.auth.tls.enabled .Values.etcd.auth.tls.caSecret }}
+            - name: etcd-ca
+              mountPath: /etcd-ca
+              readOnly: true
+            - name: etcd-ca-bundle
+              mountPath: /var/run/apisix-etcd-ca
+          {{- end }}
           {{- if eq .Values.apisix.deployment.mode "standalone" }}
             - mountPath: /apisix-config
               name: apisix-admin
@@ -320,6 +352,16 @@ spec:
         {{- toYaml .Values.extraInitContainers | nindent 8 }}
         {{- end }}
       volumes:
+        {{- if and .Values.etcd.auth.tls.enabled .Values.etcd.auth.tls.caSecret }}
+        - name: etcd-ca
+          secret:
+            secretName: {{ .Values.etcd.auth.tls.caSecret | quote }}
+            items:
+              - key: {{ .Values.etcd.auth.tls.caFilename | default "ca.crt" | quote }}
+                path: {{ .Values.etcd.auth.tls.caFilename | default "ca.crt" | quote }}
+        - name: etcd-ca-bundle
+          emptyDir: {}
+        {{- end }}
         {{- if eq .Values.apisix.deployment.mode "standalone" }}
         - configMap:
             name: {{ .Values.apisix.deployment.standalone.existingConfigMap | default "apisix.yaml" }}

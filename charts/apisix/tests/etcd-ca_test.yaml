@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: APISIX trust bundle for etcd
+templates:
+  - configmap.yaml
+  - deployment.yaml
+set:
+  etcd.enabled: false
+tests:
+  - it: preserves the image command if no etcd server CA is configured
+    set:
+      etcd.auth.tls.enabled: true
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].command
+        template: deployment.yaml
+      - notMatchRegex:
+          path: data["config.yaml"]
+          pattern: 'ssl_trusted_certificate:'
+        template: configmap.yaml
+  - it: mounts a writable bundle directory and retains system CAs with gateway HTTPS disabled
+    set:
+      etcd.auth.tls.enabled: true
+      etcd.auth.tls.caSecret: etcd-server-ca
+    asserts:
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: '(?m)^  ssl:\n    enable: false'
+        template: configmap.yaml
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: 'ssl_trusted_certificate: "/var/run/apisix-etcd-ca/bundle.pem"'
+        template: configmap.yaml
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: {name: etcd-ca-bundle, mountPath: /var/run/apisix-etcd-ca}
+        template: deployment.yaml
+      - contains:
+          path: spec.template.spec.volumes
+          content: {name: etcd-ca-bundle, emptyDir: {}}
+        template: deployment.yaml
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: "(?s)/etc/ssl/certs/ca-certificates.crt.*/etcd-ca/ca.crt.*exec /docker-entrypoint.sh docker-start"
+        template: deployment.yaml
+  - it: merges the existing APISIX CA with the etcd CA without adding system trust
+    set:
+      etcd.auth.tls.enabled: true
+      etcd.auth.tls.caSecret: etcd-server-ca
+      apisix.ssl.enabled: true
+      apisix.ssl.existingCASecret: upstream-ca
+      apisix.ssl.certCAFilename: upstream.crt
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: '(?s)/etcd-ca/ca.crt.*/usr/local/apisix/conf/ssl/upstream.crt'
+        template: deployment.yaml
+      - notMatchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: '/etc/ssl/certs/'
+        template: deployment.yaml
+  - it: honors an explicit false system-CA setting even when no other CA is mounted
+    set:
+      etcd.auth.tls.enabled: true
+      etcd.auth.tls.caSecret: etcd-server-ca
+      etcd.auth.tls.includeSystemCA: false
+    asserts:
+      - notMatchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: '/etc/ssl/certs/'
+        template: deployment.yaml
+  - it: retains the standalone status endpoint behavior
+    set:
+      apisix.deployment.role_traditional.config_provider: yaml
+    asserts:
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: '(?m)^  status:\n    ip:[^\n]*\n    port: 7085$'
+        template: configmap.yaml
