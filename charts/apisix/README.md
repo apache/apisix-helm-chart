@@ -8,6 +8,16 @@ You can use Apache APISIX to handle traditional north-south traffic, as well as 
 
 This chart bootstraps all the components needed to run Apache APISIX on a Kubernetes Cluster using [Helm](https://helm.sh).
 
+## ServiceMonitor discovery
+
+Enable both `apisix.prometheus.enabled` and `metrics.serviceMonitor.enabled`.
+Set `metrics.serviceMonitor.namespace` when the ServiceMonitor belongs in a
+monitoring namespace. The namespace selector always targets the metrics Service
+in the APISIX release namespace, and stable selector labels keep the target
+attached across chart upgrades. The Prometheus operator and its CRDs must
+already be installed, and the Prometheus resource must select this
+ServiceMonitor and permit the target namespace.
+
 ## Prerequisites
 
 * Kubernetes v1.14+
