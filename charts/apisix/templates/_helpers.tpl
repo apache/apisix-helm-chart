@@ -659,7 +659,7 @@ needs etcd and cannot run standalone.
 
 {{- define "apisix.renderPlanes" -}}
 {{- $root := .root -}}
-{{- if include "apisix.deployment.composed" $root -}}
+{{- if and (include "apisix.deployment.composed" $root) (not $root.componentName) -}}
 {{- range $key, $name := dict "controlPlane" "control-plane" "dataPlane" "data-plane" -}}
 {{- $plane := include "apisix.deployment.planeConfig" (dict "context" $root "name" $key) | fromYaml -}}
 {{- if $plane.enabled -}}
