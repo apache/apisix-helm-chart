@@ -22,19 +22,12 @@ limitations under the License.
 {{- $fullName := include "apisix.fullname" . -}}
 {{- $policyName := $fullName -}}
 {{- if and .componentName .rootContext (eq $fullName (include "apisix.fullname" .rootContext)) -}}
-{{- $limit := sub 48 (add 1 (len .componentName)) | int -}}
-{{- if gt (len $fullName) $limit -}}
-{{- $hash := sha256sum $fullName | trunc 8 -}}
-{{- $prefixLimit := sub $limit 10 | int -}}
-{{- $policyName = printf "%s-%s-%s" ($fullName | trunc $prefixLimit | trimSuffix "-") $hash .componentName -}}
-{{- else -}}
-{{- $policyName = printf "%s-%s" ($fullName | trunc $limit | trimSuffix "-") .componentName -}}
-{{- end -}}
+{{- $policyName = printf "%s-%s" $fullName .componentName -}}
 {{- end -}}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: {{ $policyName | trunc 48 | trimSuffix "-" }}-gateway-policy
+  name: {{ $policyName }}-gateway-policy
   namespace: {{ .Release.Namespace }}
 spec:
   podSelector:
