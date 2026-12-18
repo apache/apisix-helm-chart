@@ -8,6 +8,21 @@ You can use Apache APISIX to handle traditional north-south traffic, as well as 
 
 This chart bootstraps all the components needed to run Apache APISIX on a Kubernetes Cluster using [Helm](https://helm.sh).
 
+## Ingress Controller network isolation
+
+`ingressControllerNetworkPolicy.ingress.enabled` and `egress.enabled` enable
+isolation independently. Either direction requires explicit opt-in, including
+when upgrading a release whose old values lack this section. An enabled
+direction with `rules: []` denies traffic in that direction and `[{}]` allows it.
+The policy selects the bundled controller manager Pods using the controller
+subchart's labels and overrides.
+
+Before enabling egress isolation, allow DNS, the Kubernetes API, and the APISIX
+Admin API. Include any other destinations required by the controller's provider.
+Check reconciliation with the cluster's CNI, since Service NAT and host-networked
+Pods can affect which rules apply. When enabling ingress isolation, allow clients
+of the controller's metrics or admission webhook if those endpoints are in use.
+
 ## Prerequisites
 
 * Kubernetes v1.14+
@@ -842,6 +857,9 @@ keyring.
 | ingress.hosts | list | `[{"host":"apisix.local","paths":[]}]` | Ingress host and path rules |
 | ingress.servicePort | number | `nil` | Service port to send traffic. Defaults to `service.http.servicePort`. |
 | ingress.tls | list | `[]` | Ingress TLS settings |
+| ingressControllerNetworkPolicy | object | `{"egress":{"enabled":false,"rules":[]},"ingress":{"enabled":false,"rules":[]}}` | Optional ingress-controller policy. Each direction accepts complete Kubernetes NetworkPolicy rules. |
+| ingressControllerNetworkPolicy.egress.enabled | bool | `false` | Enable egress isolation; an empty rules list denies egress, including DNS. |
+| ingressControllerNetworkPolicy.ingress.enabled | bool | `false` | Enable ingress isolation; an empty rules list denies ingress. |
 | initContainer.image | string | `"busybox"` | Init container image |
 | initContainer.resources | object | `{}` | Resource requests and limits for the wait-etcd init container (only used when etcd.enabled is true) |
 | initContainer.securityContext | object | `{}` | Container security context for wait-etcd. Empty by default to inherit applicable podSecurityContext settings. |

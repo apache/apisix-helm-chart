@@ -8,6 +8,21 @@ You can use Apache APISIX to handle traditional north-south traffic, as well as 
 
 This chart bootstraps all the components needed to run Apache APISIX on a Kubernetes Cluster using [Helm](https://helm.sh).
 
+## Ingress Controller network isolation
+
+`ingressControllerNetworkPolicy.ingress.enabled` and `egress.enabled` enable
+isolation independently. Either direction requires explicit opt-in, including
+when upgrading a release whose old values lack this section. An enabled
+direction with `rules: []` denies traffic in that direction and `[{}]` allows it.
+The policy selects the bundled controller manager Pods using the controller
+subchart's labels and overrides.
+
+Before enabling egress isolation, allow DNS, the Kubernetes API, and the APISIX
+Admin API. Include any other destinations required by the controller's provider.
+Check reconciliation with the cluster's CNI, since Service NAT and host-networked
+Pods can affect which rules apply. When enabling ingress isolation, allow clients
+of the controller's metrics or admission webhook if those endpoints are in use.
+
 ## Prerequisites
 
 * Kubernetes v1.14+

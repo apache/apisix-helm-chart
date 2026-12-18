@@ -1,0 +1,54 @@
+{{/*
+Licensed to the Apache Software Foundation (ASF) under one or more
+contributor license agreements.  See the NOTICE file distributed with
+this work for additional information regarding copyright ownership.
+The ASF licenses this file to You under the Apache License, Version 2.0
+(the "License"); you may not use this file except in compliance with
+the License.  You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/}}
+{{- $policy := .Values.ingressControllerNetworkPolicy | default dict -}}
+{{- $ingress := $policy.ingress | default dict -}}
+{{- $egress := $policy.egress | default dict -}}
+{{- if and (index .Values "ingress-controller" "enabled") (or $ingress.enabled $egress.enabled) }}
+
+{{- $policySuffix := "controller-policy" -}}
+{{- $fullName := include "apisix.fullname" . -}}
+{{- $maxNameLength := sub 63 (add 1 (len $policySuffix)) | int -}}
+{{- $renderedPolicyName := $fullName -}}
+{{- if gt (len $fullName) $maxNameLength -}}
+{{- $hash := sha256sum $fullName | trunc 8 -}}
+{{- $prefixLength := sub $maxNameLength (add 1 (len $hash)) | int -}}
+{{- $renderedPolicyName = printf "%s-%s" ($fullName | trunc $prefixLength | trimSuffix "-") $hash -}}
+{{- end -}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-%s" $renderedPolicyName $policySuffix }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "apisix-ingress-controller-manager.selectorLabels" (index .Subcharts "ingress-controller") | nindent 6 }}
+
+  policyTypes:
+    {{- if $ingress.enabled }}
+    - Ingress
+    {{- end }}
+    {{- if $egress.enabled }}
+    - Egress
+    {{- end }}
+  {{- if $ingress.enabled }}
+  ingress: {{- $ingress.rules | default list | toYaml | nindent 4 }}
+  {{- end }}
+  {{- if $egress.enabled }}
+  egress: {{- $egress.rules | default list | toYaml | nindent 4 }}
+  {{- end }}
+{{- end }}
