@@ -147,3 +147,29 @@ tests:
         documentSelector:
           path: metadata.name
           value: gateway-control-plane-apisix-data-plane-gateway-policy
+
+  - it: keeps plane suffixes distinct for a long release name
+    release:
+      name: gateway-production-eastus-primary-cluster
+    set:
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+      apisixNetworkPolicy.ingress.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 2
+        template: networkpolicy-apisix.yaml
+      - matchRegex:
+          path: metadata.name
+          pattern: '-control-plane-gateway-policy$'
+        template: networkpolicy-apisix.yaml
+        documentSelector:
+          path: spec.podSelector.matchLabels["app.kubernetes.io/component"]
+          value: control-plane
+      - matchRegex:
+          path: metadata.name
+          pattern: '-data-plane-gateway-policy$'
+        template: networkpolicy-apisix.yaml
+        documentSelector:
+          path: spec.podSelector.matchLabels["app.kubernetes.io/component"]
+          value: data-plane
