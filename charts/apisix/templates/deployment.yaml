@@ -246,7 +246,11 @@ spec:
           {{- end -}}
           {{- end -}}
           {{- end -}}
-          {{- mergeOverwrite $defaults $overrides | toYaml | nindent 10 }}
+          {{- $probes := mergeOverwrite $defaults $overrides -}}
+          {{- if semverCompare "<1.20-0" .Capabilities.KubeVersion.Version -}}
+          {{- $_ := unset $probes "startupProbe" -}}
+          {{- end -}}
+          {{- $probes | toYaml | nindent 10 }}
           {{- else if and (include "apisix.status.legacyProbes" $) (ne (include "apisix.deployment.role" $) "control_plane") }}
           readinessProbe:
             failureThreshold: 6
