@@ -17,7 +17,7 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ include "apisix.service.gatewayName" . }}
+  name: {{ include "apisix.ingress.gatewayServiceName" . }}
   namespace: {{ .Release.Namespace }}
   annotations:
     {{- range $key, $value := .Values.service.annotations }}
