@@ -75,3 +75,15 @@ tests:
           value: []
       - notExists:
           path: spec.ingress
+
+  - it: preserves the release name in a long policy name
+    release:
+      name: production-gateway-edge-asia-east-private-region-one
+    set:
+      ingress-controller.enabled: true
+      ingressControllerNetworkPolicy.ingress.enabled: true
+    template: networkpolicy-ingress-controller.yaml
+    asserts:
+      - equal:
+          path: metadata.name
+          value: production-gateway-edge-asia-east-private-region-one-apisix-controller-policy
