@@ -512,7 +512,9 @@ GatewayProxy that does not exist.
 
 {{/* The status listener was previously created only for API-driven standalone. */}}
 {{- define "apisix.status.legacyListener" -}}
-{{- if and (eq (include "apisix.deployment.role" .) "traditional") (eq .Values.apisix.deployment.role_traditional.config_provider "yaml") }}true{{ end -}}
+{{- $deployment := get (index .Values.apisix) "deployment" | default dict -}}
+{{- $traditional := get $deployment "role_traditional" | default dict -}}
+{{- if and (eq (include "apisix.deployment.role" .) "traditional") (eq (default "etcd" (get $traditional "config_provider")) "yaml") }}true{{ end -}}
 {{- end -}}
 
 {{/* Detect collisions with configured TCP listeners before adding a status port. */}}
@@ -597,7 +599,9 @@ that configmap.yaml renders for each role.
 {{- define "apisix.deployment.configProvider" -}}
 {{- $role := include "apisix.deployment.role" . -}}
 {{- if eq $role "traditional" -}}
-{{- default "etcd" .Values.apisix.deployment.role_traditional.config_provider -}}
+{{- $deployment := get (index .Values.apisix) "deployment" | default dict -}}
+{{- $traditional := get $deployment "role_traditional" | default dict -}}
+{{- default "etcd" (get $traditional "config_provider") -}}
 {{- else if eq $role "data_plane" -}}
 {{- eq .Values.apisix.deployment.mode "standalone" | ternary "yaml" "etcd" -}}
 {{- else -}}

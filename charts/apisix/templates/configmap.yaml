@@ -391,7 +391,7 @@ data:
 
       {{- if eq (include "apisix.deployment.role" $) "traditional" }}
       role_traditional:
-        config_provider: {{ default "etcd" .Values.apisix.deployment.role_traditional.config_provider }}
+        config_provider: {{ include "apisix.deployment.configProvider" $ }}
       {{- end }}
 
       {{- if eq (include "apisix.deployment.role" $) "control_plane" }}
