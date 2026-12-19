@@ -219,8 +219,7 @@ data:
         {{- if and .Values.apisix.ssl.enabled .Values.apisix.ssl.fallbackSNI }}
         fallback_sni: {{ .Values.apisix.ssl.fallbackSNI | quote }}
         {{- end }}
-      {{- $useTraditionalYaml := and (eq (include "apisix.deployment.role" $) "traditional") (eq .Values.apisix.deployment.role_traditional.config_provider "yaml") }}
-      {{- if $useTraditionalYaml }}
+      {{- if eq (include "apisix.status.enabled" $) "true" }}
       status:
         ip: {{ default "127.0.0.1" .Values.apisix.status.ip | quote }}
         port: {{ default "7085" (.Values.apisix.status.port | toString) }}
@@ -392,7 +391,7 @@ data:
 
       {{- if eq (include "apisix.deployment.role" $) "traditional" }}
       role_traditional:
-        config_provider: {{ default "etcd" .Values.apisix.deployment.role_traditional.config_provider }}
+        config_provider: {{ include "apisix.deployment.configProvider" $ }}
       {{- end }}
 
       {{- if eq (include "apisix.deployment.role" $) "control_plane" }}

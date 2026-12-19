@@ -75,7 +75,6 @@ spec:
       {{- end }}
       terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
       containers:
-        {{- $useTraditionalYaml := and (eq (include "apisix.deployment.role" $) "traditional") (eq .Values.apisix.deployment.role_traditional.config_provider "yaml") }}
         - name: {{ .Chart.Name }}
           {{- with .Values.securityContext }}
           securityContext:
@@ -205,26 +204,58 @@ spec:
             {{- end }}
             {{- end }}
             {{- end }}
-            {{- if $useTraditionalYaml }}
+            {{- if or (include "apisix.status.enabled" $) (and (include "apisix.status.legacyProbes" $) (include "apisix.status.legacyListener" $)) }}
             - name: status
               containerPort: {{ default 7085 .Values.apisix.status.port }}
               protocol: TCP
             {{- end}}
 
-          {{- if ne (include "apisix.deployment.role" $) "control_plane" }}
+          {{- if eq (include "apisix.status.enabled" $) "true" }}
+          {{- $defaults := dict "startupProbe" (dict "httpGet" (dict "path" "/status" "port" "status") "failureThreshold" 60 "periodSeconds" 5 "timeoutSeconds" 2) "livenessProbe" (dict "httpGet" (dict "path" "/status" "port" "status") "periodSeconds" 10 "timeoutSeconds" 2 "failureThreshold" 3) "readinessProbe" (dict "httpGet" (dict "path" "/status/ready" "port" "status") "periodSeconds" 5 "timeoutSeconds" 2 "failureThreshold" 6) }}
+          {{- $overrides := deepCopy (.Values.apisix.status.probes | default dict) -}}
+          {{- range $name, $probe := $overrides -}}
+          {{- if not (hasKey $defaults $name) -}}
+          {{- fail (printf "apisix.status.probes: unsupported probe %s" $name) -}}
+          {{- end -}}
+          {{- if ne $probe nil -}}
+          {{- $handlers := list "httpGet" "tcpSocket" "exec" "grpc" -}}
+          {{- $selected := list -}}
+          {{- range $handler := $handlers -}}
+          {{- if and (hasKey $probe $handler) (ne (index $probe $handler) nil) -}}
+          {{- $selected = append $selected $handler -}}
+          {{- end -}}
+          {{- end -}}
+          {{- if gt (len $selected) 1 -}}
+          {{- fail (printf "apisix.status.probes.%s requires exactly one handler" $name) -}}
+          {{- end -}}
+          {{- if eq (len $selected) 1 -}}
+          {{- range $handler := $handlers -}}
+          {{- if ne $handler (index $selected 0) -}}
+          {{- $_ := unset (index $defaults $name) $handler -}}
+          {{- end -}}
+          {{- end -}}
+          {{- end -}}
+          {{- end -}}
+          {{- end -}}
+          {{- $probes := mergeOverwrite $defaults $overrides -}}
+          {{- if semverCompare "<1.20-0" .Capabilities.KubeVersion.Version -}}
+          {{- $_ := unset $probes "startupProbe" -}}
+          {{- end -}}
+          {{- $probes | toYaml | nindent 10 }}
+          {{- else if and (include "apisix.status.legacyProbes" $) (ne (include "apisix.deployment.role" $) "control_plane") }}
           readinessProbe:
             failureThreshold: 6
             initialDelaySeconds: 10
             periodSeconds: 10
             successThreshold: 1
-            {{- if $useTraditionalYaml }}
+            {{- if include "apisix.status.legacyListener" $ }}
             httpGet:
               path: /status/ready
               port: {{ default 7085 .Values.apisix.status.port }}
             {{- else }}
             tcpSocket:
               port: {{ .Values.service.http.containerPort }}
-            {{- end}}
+            {{- end }}
             timeoutSeconds: 1
           {{- end }}
           {{- with .Values.lifecycle }}

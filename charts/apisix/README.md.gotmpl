@@ -8,6 +8,41 @@ You can use Apache APISIX to handle traditional north-south traffic, as well as 
 
 This chart bootstraps all the components needed to run Apache APISIX on a Kubernetes Cluster using [Helm](https://helm.sh).
 
+## Health probes
+
+When enabled, the status listener binds to the configured IP. Startup
+and liveness use `/status`; readiness uses `/status/ready`, so a temporary etcd
+outage does not itself trigger a liveness restart. `apisix.status.port` configures
+both the listener and the named container port. No Service exposes this listener.
+Set `apisix.status.enabled: false` to omit the listener port and default probes.
+The null default enables the new probes for generated configuration when the
+image tag indicates APISIX 3.13.0 or later. It preserves legacy readiness for
+older or unversioned tags, fullCustomConfig, host-network deployments that did
+not previously have a status listener, and configurations that use a loopback
+status address or already use the status port for another TCP listener. For
+custom images and digest overrides, verify that the image implements `/status`
+and `/status/ready` before enabling the probes. To use
+the new probes in those cases, enable the listener on an address reachable by
+the kubelet and choose a free port. For host networking, also reserve
+the port on every eligible node. The chart rejects collisions with known
+configured listeners when the status listener is explicitly enabled. Review
+custom NGINX snippets and extra containers for additional listeners.
+For fullCustomConfig, enable it only when the custom configuration defines matching `/status` and
+`/status/ready` handlers.
+Use `apisix.status.probes` to override individual Kubernetes probe fields (or set
+a probe to null). Specifying a different handler (`tcpSocket`, `exec` or `grpc`)
+replaces the default HTTP handler. Multiple handlers are rejected. The gRPC
+handler requires Kubernetes 1.27+. The chart renders startup probes on Kubernetes
+1.20 and later, where they are stable.
+
+Existing releases that use generated configuration receive the new probes on upgrade
+when the status listener is safe to enable. The readiness condition changes from the previous TCP check to
+`/status/ready`, which remains `503` until APISIX has loaded its configuration and discovery
+backends are ready. Roll out with the normal Helm timeout and verify the endpoint before
+shortening the timeout or changing the probe overrides. `fullCustomConfig` releases
+retain their previous readiness probe when `apisix.status.enabled` is null.
+
+
 ## Prerequisites
 
 * Kubernetes v1.14+
