@@ -57,6 +57,15 @@ tests:
           value: /status/ready
         template: deployment.yaml
 
+  - it: tolerates a missing traditional role configuration map
+    set:
+      apisix.deployment.role_traditional: null
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+          value: /status/ready
+        template: deployment.yaml
+
   - it: preserves TCP readiness when an upgrade retains an APISIX 3.12 image
     set:
       image.tag: 3.12.0-debian
