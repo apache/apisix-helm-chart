@@ -121,6 +121,15 @@ timezone: ""
 #         key: KEY
 extraEnvVars: []
 
+# -- Ordered list of Kubernetes `envFrom` sources (ConfigMaps or Secrets) for the APISIX container. Explicit `extraEnvVars` take precedence over imported variables.
+extraEnvFrom: []
+# - configMapRef:
+#     name: apisix-settings
+# - prefix: APP_
+#   secretRef:
+#     name: apisix-secrets
+#     optional: true
+
 # -- Update strategy of the workload (Deployment or DaemonSet), e.g. `type: RollingUpdate`
 updateStrategy: {}
   # type: RollingUpdate
@@ -249,7 +258,10 @@ service:
   #  - secretName: apisix-tls
   #    hosts:
   #      - chart-example.local
-  # -- Override default labels assigned to Apache APISIX gateway resources
+  # -- Override the gateway Service name. Set this to an existing gateway Service name during a chart migration.
+  gateway:
+    name: ""
+  # -- Override default labels assigned to Apache APISIX gateway resources. This is not supported when composing control and data planes.
   labelsOverride: {}
   # labelsOverride:
   #   app.kubernetes.io/name: "{{ .Release.Name }}"
@@ -295,6 +307,8 @@ control:
     port: 9090
     # -- Service port to use for Apache APISIX Control API
     servicePort: 9090
+    # -- Override the Control Service name. Set this to the existing Service name when composing an existing release.
+    name: ""
   # -- Using ingress access Apache APISIX Control service
   ingress:
     # -- Enable an Ingress resource in front of the Control API service
@@ -344,6 +358,9 @@ apisix:
 
   # -- When true, the upstream status is always written to the `X-APISIX-Upstream-Status` response header; when false, it is written only for 5xx responses
   showUpstreamStatusInResponseHeader: false
+
+  # -- (bool) Globally disable all upstream health checks. Unset uses the APISIX default (false). Requires APISIX 3.14.0+
+  disableUpstreamHealthcheck: null
 
   # -- PROXY Protocol configuration.
   proxyProtocol:
@@ -505,6 +522,12 @@ apisix:
     # ref: https://apisix.apache.org/docs/apisix/deployment-modes/
     mode: traditional
 
+    # -- Explicitly compose control-plane and data-plane workloads. Existing
+    # decoupled releases with an explicit role remain single-role deployments
+    # until this is enabled.
+    composition:
+      enabled: false
+
     # -- Deployment role
     # Optional: traditional, data_plane, control_plane
     #
@@ -513,6 +536,20 @@ apisix:
     role_traditional:
       # -- Config provider for the traditional role. enum: etcd, yaml
       config_provider: "etcd"
+
+    # -- Settings for the control plane when composition is enabled.
+    controlPlane:
+      enabled: true
+      replicaCount: 1
+      autoscaling: {}
+      podDisruptionBudget: {}
+
+    # -- Settings for the data plane when composition is enabled.
+    dataPlane:
+      enabled: true
+      replicaCount: 2
+      autoscaling: {}
+      podDisruptionBudget: {}
 
     # -- Standalone rules configuration
     #
@@ -550,6 +587,8 @@ apisix:
     port: 9180
     # -- Service port to use for Apache APISIX admin API
     servicePort: 9180
+    # -- Override the Admin Service name. Set this to the existing Service name when composing an existing release.
+    serviceName: ""
     # -- Admin API support CORS response headers
     cors: true
     # -- Admin API credentials.
@@ -812,6 +851,8 @@ apisix:
     metricPrefix: apisix_
     # -- container port where the metrics are exposed
     containerPort: 9091
+    # -- Override the Metrics Service name. Set this to the existing Service name when composing an existing release.
+    serviceName: ""
 
   # -- Customize the list of APISIX plugins to enable. By default, APISIX's [default plugins](https://github.com/apache/apisix/blob/master/apisix/cli/config.lua#L196) are automatically used.
   plugins: []
@@ -834,19 +875,20 @@ apisix:
     # -- List of Wasm plugins, each item with `name`, `priority` and `file` (path or URL of the wasm binary)
     plugins: []
 
-  # -- customPlugins allows you to mount your own HTTP plugins.
+  # -- Configure custom HTTP plugins from an image, extraVolumes, or a ConfigMap.
   customPlugins:
     # -- Whether to configure some custom plugins
     enabled: false
     # -- the lua_path that tells APISIX where it can find plugins,
     # note the last ';' is required.
     luaPath: "/opts/custom_plugins/?.lua"
+    # Custom plugin names are appended to a non-empty apisix.plugins list.
     plugins:
       # -- plugin name.
       - name: "plugin-name"
         # -- plugin attrs
         attrs: {}
-        # -- plugin codes can be saved inside configmap object.
+        # -- Optional ConfigMap containing plugin code. Omit when the code is in the image or mounted with extraVolumes.
         configMap:
           # -- name of configmap.
           name: "configmap-name"

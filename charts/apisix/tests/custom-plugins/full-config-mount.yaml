@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+apisix:
+  fullCustomConfig:
+    enabled: true
+    config:
+      apisix:
+        extra_lua_path: "/opt/custom/?.lua;"
+      plugins: [mounted-plugin]

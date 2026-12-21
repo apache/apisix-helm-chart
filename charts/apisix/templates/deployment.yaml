@@ -1,3 +1,4 @@
+{{- define "apisix.deployment" -}}
 #
 # Licensed to the Apache Software Foundation (ASF) under one or more
 # contributor license agreements.  See the NOTICE file distributed with
@@ -23,7 +24,7 @@ metadata:
     {{- include "apisix.labels" . | nindent 4 }}
 spec:
 {{- if and (not .Values.useDaemonSet) (not .Values.autoscaling.enabled) }}
-  replicas: {{ .Values.replicaCount }}
+  replicas: {{ include "apisix.replicaCount" . }}
 {{- end }}
   selector:
     matchLabels:
@@ -38,7 +39,13 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- $config := "" -}}
+        {{- if include "apisix.deployment.composed" . }}
+        {{- $config = include "apisix.configmap" . -}}
+        {{- else }}
+        {{- $config = include (print $.Template.BasePath "/configmap.yaml") . -}}
+        {{- end }}
+        checksum/config: {{ $config | sha256sum }}
         {{- if and (eq .Values.apisix.deployment.mode "standalone") (not .Values.apisix.deployment.standalone.existingConfigMap) }}
         checksum/standalone-config: {{ include (print $.Template.BasePath "/apisix-config-cm.yaml") . | sha256sum }}
         {{- end }}
@@ -75,7 +82,7 @@ spec:
       {{- end }}
       terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
       containers:
-        {{- $useTraditionalYaml := and (eq (include "apisix.deployment.role" $) "traditional") (eq .Values.apisix.deployment.role_traditional.config_provider "yaml") }}
+        {{- $useTraditionalYaml := and (eq (include "apisix.deployment.role" $) "traditional") (eq (include "apisix.deployment.configProvider" $) "yaml") }}
         - name: {{ .Chart.Name }}
           {{- with .Values.securityContext }}
           securityContext:
@@ -86,6 +93,10 @@ spec:
           command: ["sh", "-c","ln -s /apisix-config/apisix.yaml /usr/local/apisix/conf/apisix.yaml && exec /docker-entrypoint.sh docker-start"]
           {{- end }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- with .Values.extraEnvFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           env:
           {{- if .Values.timezone }}
             - name: TZ
@@ -95,6 +106,7 @@ spec:
           {{- include "apisix.tplvalues.render" (dict "value" .Values.extraEnvVars "context" $) | nindent 12 }}
           {{- end }}
 
+          {{- if or (not (include "apisix.deployment.composed" .)) (ne .componentRole "data_plane") }}
           {{- if .Values.apisix.admin.credentials.secretName }}
             - name: APISIX_ADMIN_KEY
               valueFrom:
@@ -120,6 +132,7 @@ spec:
                 secretKeyRef:
                   name: {{ include "apisix.admin.credentials.generatedSecretName" . }}
                   key: viewer
+          {{- end }}
           {{- end }}
           {{- end }}
 
@@ -252,11 +265,25 @@ spec:
           {{- end }}
           {{- if .Values.apisix.customPlugins.enabled }}
           {{- range $plugin := .Values.apisix.customPlugins.plugins }}
-          {{- range $mount := $plugin.configMap.mounts }}
-          {{- if ne $plugin.configMap.name "" }}
+          {{- $configMap := $plugin.configMap }}
+          {{- if and (not (kindIs "invalid" $configMap)) (not (kindIs "map" $configMap)) }}
+          {{- fail "apisix.customPlugins.plugins[].configMap must be an object" }}
+          {{- end }}
+          {{- $configMap = $configMap | default dict }}
+          {{- $configMapName := "" }}
+          {{- if not (kindIs "invalid" $configMap.name) }}
+          {{- if not (kindIs "string" $configMap.name) }}
+          {{- fail "apisix.customPlugins.plugins[].configMap.name must be a string" }}
+          {{- end }}
+          {{- $configMapName = $configMap.name | trim }}
+          {{- end }}
+          {{- if $configMapName }}
+          {{- range $mount := $configMap.mounts }}
             - mountPath: {{ $mount.path }}
-              name: plugin-{{ $plugin.configMap.name }}
+              name: plugin-{{ $configMapName }}
+              {{- if and (ne $mount.key nil) (ne (toString $mount.key) "") }}
               subPath: {{ $mount.key }}
+              {{- end }}
           {{- end }}
           {{- end }}
           {{- end }}
@@ -292,7 +319,7 @@ spec:
           securityContext:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          command: ['sh', '-c', "until nc -z {{ include "apisix.etcd.host" . }} {{ .Values.etcd.service.port }}; do echo waiting for etcd `date`; sleep 2; done;"]
+          command: ['sh', '-c', "until nc -z {{ include "apisix.etcd.serviceHost" . }} {{ .Values.etcd.service.port }}; do echo waiting for etcd `date`; sleep 2; done;"]
         {{- end }}
         {{- if .Values.extraInitContainers }}
         {{- toYaml .Values.extraInitContainers | nindent 8 }}
@@ -327,10 +354,22 @@ spec:
         {{- end }}
         {{- if .Values.apisix.customPlugins.enabled }}
         {{- range $plugin := .Values.apisix.customPlugins.plugins }}
-        {{- if ne $plugin.configMap.name "" }}
-        - name: plugin-{{ $plugin.configMap.name }}
+        {{- $configMap := $plugin.configMap }}
+        {{- if and (not (kindIs "invalid" $configMap)) (not (kindIs "map" $configMap)) }}
+        {{- fail "apisix.customPlugins.plugins[].configMap must be an object" }}
+        {{- end }}
+        {{- $configMap = $configMap | default dict }}
+        {{- $configMapName := "" }}
+        {{- if not (kindIs "invalid" $configMap.name) }}
+        {{- if not (kindIs "string" $configMap.name) }}
+        {{- fail "apisix.customPlugins.plugins[].configMap.name must be a string" }}
+        {{- end }}
+        {{- $configMapName = $configMap.name | trim }}
+        {{- end }}
+        {{- if $configMapName }}
+        - name: plugin-{{ $configMapName }}
           configMap:
-            name: {{ $plugin.configMap.name }}
+            name: {{ $configMapName | quote }}
         {{- end }}
         {{- end }}
         {{- end }}
@@ -358,3 +397,7 @@ spec:
       topologySpreadConstraints:
         {{- tpl (. | toYaml) $ | nindent 8 }}
       {{- end }}
+
+{{- end }}
+
+{{ include "apisix.renderPlanes" (dict "template" "apisix.deployment" "root" .) }}
