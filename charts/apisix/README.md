@@ -134,6 +134,28 @@ Recommended migration sequence:
 
 The bundled ingress integration derives the Admin Service and `publishService` from the current release. A control-plane-only composition does not publish a gateway Service, while a data plane publishes its gateway Service automatically.
 
+## etcd network isolation
+
+## Bundled etcd network isolation
+
+The etcd dependency already manages ingress and egress through `etcd.networkPolicy`.
+The optional replacement, `etcdNetworkPolicy`, is disabled by default, including
+when upgrading with older values. To switch owners, set
+`etcd.networkPolicy.enabled: false` and enable the replacement directions and
+rules in the same upgrade. Kubernetes combines allow rules across policies. Helm
+rejects configurations enabling both owners because the dependency covers both
+directions.
+
+Each enabled direction takes complete NetworkPolicy rules. An empty list denies
+that direction and `[{}]` allows every connection in that direction. With the
+built-in policy disabled, any direction omitted from the replacement is left to
+other policies in the namespace. To preserve isolation in both directions, enable
+both and configure their rules before switching. Include APISIX clients and the
+etcd pre-upgrade, backup and defragmentation Jobs in the ingress rules. Allow etcd
+peer traffic in both directions and DNS in egress when required by the deployment.
+Test peer and client connectivity with the cluster's CNI before rolling out the
+replacement. External etcd is outside the scope of these rules.
+
 ## Prerequisites
 
 * Kubernetes v1.14+
@@ -948,6 +970,9 @@ keyring.
 | etcd.startupRetry | int | `2` | The number of retries to etcd during startup |
 | etcd.timeout | int | `30` | Set the timeout value in seconds for subsequent socket operations from apisix to etcd cluster |
 | etcd.watchTimeout | int | `50` | Set the timeout value in seconds for watching etcd |
+| etcdNetworkPolicy | object | `{"egress":{"enabled":false,"rules":[]},"ingress":{"enabled":false,"rules":[]}}` | Optional etcd policy. Each direction accepts complete Kubernetes NetworkPolicy rules. |
+| etcdNetworkPolicy.egress.enabled | bool | `false` | Enable egress isolation; an empty rules list denies egress, including DNS. |
+| etcdNetworkPolicy.ingress.enabled | bool | `false` | Enable ingress isolation; an empty rules list denies ingress. |
 | externalEtcd | object | `{"existingSecret":"","host":["http://etcd.host:2379"],"password":"","secretPasswordKey":"etcd-root-password","user":"root"}` | external etcd configuration. If etcd.enabled is false, these configuration will be used. |
 | externalEtcd.existingSecret | string | `""` | if externalEtcd.existingSecret is the name of secret containing the external etcd password |
 | externalEtcd.host | list | `["http://etcd.host:2379"]` | if etcd.enabled is false, use external etcd, support multiple address, if your etcd cluster enables TLS, please use https scheme, e.g. https://127.0.0.1:2379. |
