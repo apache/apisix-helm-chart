@@ -74,3 +74,12 @@ tests:
     asserts:
       - failedTemplate:
           errorMessage: deployment.extraEnvVars cannot set ADC_SERVER_URL, the chart sets it for the controller
+  - it: refuses a reserved name produced by a template
+    template: deployment.yaml
+    set:
+      deployment.extraEnvVars:
+        - name: '{{ print "POD_NAME" }}'
+          value: repeat-name
+    asserts:
+      - failedTemplate:
+          errorMessage: deployment.extraEnvVars cannot set POD_NAME, the chart sets it for the controller
