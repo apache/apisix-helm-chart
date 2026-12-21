@@ -1,0 +1,603 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: APISIX deployment composition
+release:
+  name: apisix
+  namespace: demo
+tests:
+  - it: keeps the default release traditional with one workload
+    set:
+      etcd.auth.token.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: templates/deployment.yaml
+      - equal:
+          path: metadata.name
+          value: apisix
+        template: templates/deployment.yaml
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: deployment.role
+          value: traditional
+        template: templates/configmap.yaml
+      - equal:
+          path: metadata.name
+          value: apisix-gateway
+        template: templates/service-gateway.yaml
+
+  - it: keeps a legacy decoupled role as one workload unless composition is enabled
+    set:
+      etcd.auth.token.enabled: false
+      apisix.deployment.mode: decoupled
+      apisix.deployment.role: control_plane
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: templates/deployment.yaml
+      - equal:
+          path: metadata.name
+          value: apisix
+        template: templates/deployment.yaml
+      - equal:
+          path: metadata.name
+          value: apisix-admin
+        template: templates/service-admin.yaml
+      - hasDocuments:
+          count: 1
+        template: templates/service-gateway.yaml
+
+  - it: preserves Admin API credentials for a legacy single data-plane release
+    set:
+      etcd.auth.token.enabled: false
+      apisix.deployment.mode: decoupled
+      apisix.deployment.role: data_plane
+      apisix.fullCustomConfig.enabled: true
+      apisix.fullCustomConfig.configString: |
+        apisix: {}
+      apisix.admin.credentials.secretName: legacy-admin-credentials
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name == "APISIX_ADMIN_KEY")].valueFrom.secretKeyRef.name
+          value: legacy-admin-credentials
+        template: templates/deployment.yaml
+
+  - it: composes both planes with stable shared credentials and separate identities
+    set:
+      etcd.auth.token.enabled: false
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 2
+        template: templates/deployment.yaml
+      - equal:
+          path: metadata.name
+          value: apisix-control-plane
+        template: templates/deployment.yaml
+        documentSelector:
+          path: metadata.name
+          value: apisix-control-plane
+      - equal:
+          path: metadata.name
+          value: apisix-data-plane
+        template: templates/deployment.yaml
+        documentSelector:
+          path: metadata.name
+          value: apisix-data-plane
+      - equal:
+          path: spec.replicas
+          value: 1
+        template: templates/deployment.yaml
+        documentSelector:
+          path: metadata.name
+          value: apisix-control-plane
+      - equal:
+          path: spec.replicas
+          value: 2
+        template: templates/deployment.yaml
+        documentSelector:
+          path: metadata.name
+          value: apisix-data-plane
+      - equal:
+          path: metadata.name
+          value: apisix-admin-credentials
+        template: templates/admin-credentials-secret.yaml
+      - equal:
+          path: spec.template.spec.containers[0].env[?(@.name == "APISIX_ADMIN_KEY")].valueFrom.secretKeyRef.name
+          value: apisix-admin-credentials
+        template: templates/deployment.yaml
+        documentSelector:
+          path: metadata.name
+          value: apisix-control-plane
+      - notExists:
+          path: spec.template.spec.containers[0].env[?(@.name == "APISIX_ADMIN_KEY" || @.name == "APISIX_VIEWER_KEY")]
+        template: templates/deployment.yaml
+        documentSelector:
+          path: metadata.name
+          value: apisix-data-plane
+      - equal:
+          path: metadata.name
+          value: apisix-control-plane-admin
+        template: templates/service-admin.yaml
+      - equal:
+          path: metadata.name
+          value: apisix-data-plane-gateway
+        template: templates/service-gateway.yaml
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: apisix.enable_admin
+          value: true
+        template: templates/configmap.yaml
+        documentSelector:
+          path: metadata.name
+          value: apisix-control-plane
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: apisix.enable_admin
+          value: false
+        template: templates/configmap.yaml
+        documentSelector:
+          path: metadata.name
+          value: apisix-data-plane
+
+  - it: renders only a data plane when the control plane is disabled
+    set:
+      etcd.auth.token.enabled: false
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+      apisix.deployment.controlPlane.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: templates/deployment.yaml
+      - equal:
+          path: metadata.name
+          value: apisix-data-plane
+        template: templates/deployment.yaml
+      - hasDocuments:
+          count: 0
+        template: templates/service-admin.yaml
+      - hasDocuments:
+          count: 0
+        template: templates/admin-credentials-secret.yaml
+
+  - it: uses the bundled etcd Service name in both the APISIX config and the init container
+    release:
+      name: edge-etcd
+    set:
+      etcd.auth.token.enabled: false
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+    asserts:
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: deployment.etcd.host[0]
+          value: http://edge-etcd.demo.svc.cluster.local:2379
+        template: templates/configmap.yaml
+        documentSelector:
+          path: metadata.name
+          value: edge-etcd-apisix-data-plane
+      - matchRegex:
+          path: spec.template.spec.initContainers[0].command[2]
+          pattern: 'nc -z( -w 2)? edge-etcd\.demo\.svc\.cluster\.local 2379'
+        template: templates/deployment.yaml
+        documentSelector:
+          path: metadata.name
+          value: edge-etcd-apisix-data-plane
+
+  - it: rejects a composition with both planes disabled
+    set:
+      etcd.auth.token.enabled: false
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+      apisix.deployment.controlPlane.enabled: false
+      apisix.deployment.dataPlane.enabled: false
+    asserts:
+      - failedTemplate:
+          errorPattern: composition.enabled requires controlPlane.enabled or dataPlane.enabled
+        template: templates/validate.yaml
+
+  - it: rejects unsupported topology settings
+    set:
+      etcd.auth.token.enabled: false
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+      useDaemonSet: true
+    asserts:
+      - failedTemplate:
+          errorPattern: composition.enabled does not support DaemonSet, hostNetwork, or hostPort
+        template: templates/validate.yaml
+
+  - it: keeps HPA and PDB targets separate for composed planes
+    set:
+      etcd.auth.token.enabled: false
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+      autoscaling.enabled: true
+      podDisruptionBudget.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 2
+        template: templates/hpa.yaml
+      - equal:
+          path: spec.scaleTargetRef.name
+          value: apisix-control-plane
+        template: templates/hpa.yaml
+        documentSelector:
+          path: metadata.name
+          value: apisix-control-plane
+      - equal:
+          path: spec.scaleTargetRef.name
+          value: apisix-data-plane
+        template: templates/hpa.yaml
+        documentSelector:
+          path: metadata.name
+          value: apisix-data-plane
+      - hasDocuments:
+          count: 2
+        template: templates/pdb.yaml
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/component"]
+          value: control-plane
+        template: templates/pdb.yaml
+        documentSelector:
+          path: metadata.name
+          value: apisix-control-plane
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/component"]
+          value: data-plane
+        template: templates/pdb.yaml
+        documentSelector:
+          path: metadata.name
+          value: apisix-data-plane
+
+  - it: keeps composed selectors disjoint from the traditional selector
+    set:
+      etcd.auth.token.enabled: false
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+    asserts:
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/instance"]
+          value: Composed-apisix-control-plane
+        template: templates/deployment.yaml
+        documentSelector:
+          path: metadata.name
+          value: apisix-control-plane
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/instance"]
+          value: Composed-apisix-data-plane
+        template: templates/deployment.yaml
+        documentSelector:
+          path: metadata.name
+          value: apisix-data-plane
+      - equal:
+          path: spec.selector["app.kubernetes.io/instance"]
+          value: Composed-apisix-data-plane
+        template: templates/service-gateway.yaml
+
+  - it: keeps long component selector identities within label limits
+    set:
+      etcd.auth.token.enabled: false
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+    release:
+      name: release-name-that-is-long-enough-for-component-hash
+    asserts:
+      - matchRegex:
+          path: spec.selector.matchLabels["app.kubernetes.io/instance"]
+          pattern: '^Composed-release-name-that-is-[0-9a-f]{8}-control-plane$'
+        template: templates/deployment.yaml
+        documentSelector:
+          path: spec.selector.matchLabels["app.kubernetes.io/component"]
+          value: control-plane
+
+  - it: evaluates the Admin Service override in the control plane context
+    values:
+      - deployment-composition/service-name-template.yaml
+    asserts:
+      - equal:
+          path: spec.provider.controlPlane.service.name
+          value: apisix-control-plane-service-admin
+        template: templates/ingress-controller-gatewayproxy.yaml
+      - equal:
+          path: metadata.name
+          value: apisix-control-plane-service-admin
+        template: templates/service-admin.yaml
+      - equal:
+          path: spec.rules[0].http.paths[0].backend.service.name
+          value: apisix-control-plane-service-admin
+        template: templates/ingress-admin.yaml
+
+  - it: emits overridden Service names as strings
+    values:
+      - deployment-composition/service-name-string.yaml
+    asserts:
+      - equal:
+          path: metadata.name
+          value: "true"
+        template: templates/service-admin.yaml
+      - isType:
+          path: metadata.name
+          type: string
+        template: templates/service-admin.yaml
+
+  - it: preserves an explicit zero PDB minAvailable
+    set:
+      etcd.auth.token.enabled: false
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+      podDisruptionBudget.enabled: true
+      apisix.deployment.dataPlane.podDisruptionBudget.minAvailable: 0
+    asserts:
+      - equal:
+          path: spec.minAvailable
+          value: 0
+        template: templates/pdb.yaml
+        documentSelector:
+          path: metadata.name
+          value: apisix-data-plane
+
+  - it: rejects labelsOverride in composed mode
+    set:
+      etcd.auth.token.enabled: false
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+      service.labelsOverride.app: legacy-apisix
+    asserts:
+      - failedTemplate:
+          errorPattern: composition.enabled does not support service.labelsOverride
+        template: templates/validate.yaml
+
+  - it: rejects a legacy instance label on composed pods
+    set:
+      etcd.auth.token.enabled: false
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+      podLabels:
+        app.kubernetes.io/instance: apisix
+    asserts:
+      - failedTemplate:
+          errorPattern: podLabels cannot override the composed plane selector label app.kubernetes.io/instance
+        template: templates/validate.yaml
+
+  - it: preserves the traditional selector contract with labelsOverride
+    set:
+      etcd.auth.token.enabled: false
+      service.labelsOverride.app: legacy-apisix
+    asserts:
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            app: legacy-apisix
+        template: templates/deployment.yaml
+      - equal:
+          path: spec.template.metadata.labels.app
+          value: legacy-apisix
+        template: templates/deployment.yaml
+
+  - it: renders old values with a missing service gateway map
+    values:
+      - deployment-composition/reused-values.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: templates/deployment.yaml
+      - equal:
+          path: metadata.name
+          value: apisix
+        template: templates/deployment.yaml
+      - equal:
+          path: metadata.name
+          value: apisix-gateway
+        template: templates/service-gateway.yaml
+
+  - it: keeps explicit Admin credentials available to a legacy full custom config
+    values:
+      - deployment-composition/full-custom.yaml
+    asserts:
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: deployment.admin.admin_key[0].key
+          value: '${{APISIX_ADMIN_KEY}}'
+        template: templates/configmap.yaml
+      - contains:
+          path: spec.template.spec.containers[?(@.name == "apisix")].env
+          content:
+            name: APISIX_ADMIN_KEY
+            valueFrom:
+              secretKeyRef:
+                name: existing-admin-credentials
+                key: admin
+        template: templates/deployment.yaml
+      - contains:
+          path: spec.template.spec.containers[?(@.name == "apisix")].env
+          content:
+            name: APISIX_VIEWER_KEY
+            valueFrom:
+              secretKeyRef:
+                name: existing-admin-credentials
+                key: viewer
+        template: templates/deployment.yaml
+
+  - it: preserves an explicitly configured gateway Service name
+    set:
+      etcd.auth.token.enabled: false
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+      service.gateway.name: '{{ .Release.Name }}-gateway-public'
+      ingress.enabled: true
+      ingress.hosts:
+        - host: gateway.test
+          paths: ['/']
+    asserts:
+      - equal:
+          path: metadata.name
+          value: apisix-gateway-public
+        template: templates/service-gateway.yaml
+      - equal:
+          path: spec.rules[0].http.paths[0].backend.service.name
+          value: apisix-gateway-public
+        template: templates/ingress.yaml
+
+  - it: preserves existing Admin and Control Service names when composing
+    set:
+      etcd.auth.token.enabled: false
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+      apisix.admin.serviceName: apisix-admin
+      control.service.name: apisix-control
+      apisix.admin.ingress.enabled: true
+      control.ingress.enabled: true
+    asserts:
+      - equal:
+          path: metadata.name
+          value: apisix-admin
+        template: templates/service-admin.yaml
+      - equal:
+          path: metadata.name
+          value: apisix-control
+        template: templates/service-control.yaml
+      - equal:
+          path: metadata.name
+          value: apisix-admin
+        template: templates/ingress-admin.yaml
+      - equal:
+          path: metadata.name
+          value: apisix-control
+        template: templates/ingress-control.yaml
+
+  - it: preserves an existing Metrics Service name when composing
+    set:
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+      apisix.prometheus.enabled: true
+      apisix.prometheus.serviceName: apisix-prometheus-metrics
+      metrics.serviceMonitor.enabled: true
+    asserts:
+      - equal:
+          path: metadata.name
+          value: apisix-prometheus-metrics
+        template: templates/service-metrics.yaml
+      - equal:
+          path: metadata.name
+          value: apisix
+        template: templates/service-monitor.yaml
+
+  - it: keeps plane Service names distinct for long release names
+    release:
+      name: production-ingress-gateway-primary-a
+    set:
+      etcd.auth.token.enabled: false
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+    asserts:
+      - equal:
+          path: metadata.name
+          value: production-ingress-g-37cbc672-control-plane
+        template: templates/deployment.yaml
+        documentSelector:
+          path: metadata.name
+          value: production-ingress-g-37cbc672-control-plane
+      - equal:
+          path: metadata.name
+          value: production-ingress-gate-37cbc672-data-plane
+        template: templates/deployment.yaml
+        documentSelector:
+          path: metadata.name
+          value: production-ingress-gate-37cbc672-data-plane
+
+  - it: lets a plane PDB override the inherited availability field
+    set:
+      etcd.auth.token.enabled: false
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+      podDisruptionBudget.enabled: true
+      apisix.deployment.dataPlane.podDisruptionBudget.maxUnavailable: 1
+    asserts:
+      - notExists:
+          path: spec.minAvailable
+        template: templates/pdb.yaml
+        documentSelector:
+          path: metadata.name
+          value: apisix-data-plane
+      - equal:
+          path: spec.maxUnavailable
+          value: 1
+        template: templates/pdb.yaml
+        documentSelector:
+          path: metadata.name
+          value: apisix-data-plane
+
+  - it: keeps a legacy data plane single-role deployment
+    set:
+      etcd.auth.token.enabled: false
+      apisix.deployment.mode: decoupled
+      apisix.deployment.role: data_plane
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: templates/deployment.yaml
+      - equal:
+          path: metadata.name
+          value: apisix-gateway
+        template: templates/service-gateway.yaml
+
+  - it: keeps the existing ServiceMonitor identity when the data plane is enabled
+    set:
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+      apisix.prometheus.enabled: true
+      metrics.serviceMonitor.enabled: true
+    asserts:
+      - equal:
+          path: metadata.name
+          value: apisix
+        template: templates/service-monitor.yaml
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/component"]
+          value: data-plane
+        template: templates/service-monitor.yaml
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/service"]
+          value: apisix-prometheus-metrics
+        template: templates/service-monitor.yaml
+      - equal:
+          path: metadata.labels["app.kubernetes.io/service"]
+          value: apisix-prometheus-metrics
+        template: templates/service-metrics.yaml
+
+  - it: skips ServiceMonitor when only a composed control plane is deployed
+    set:
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+      apisix.deployment.dataPlane.enabled: false
+      apisix.prometheus.enabled: true
+      metrics.serviceMonitor.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: templates/service-monitor.yaml
+      - hasDocuments:
+          count: 0
+        template: templates/service-metrics.yaml
+
+  - it: points the bundled controller to the composed Admin Service and shared Secret
+    set:
+      apisix.deployment.mode: decoupled
+      apisix.deployment.composition.enabled: true
+      ingress-controller.enabled: true
+    asserts:
+      - equal:
+          path: spec.provider.controlPlane.service.name
+          value: apisix-control-plane-admin
+        template: templates/ingress-controller-gatewayproxy.yaml
+      - equal:
+          path: spec.provider.controlPlane.auth.adminKey.valueFrom.secretKeyRef.name
+          value: apisix-admin-credentials
+        template: templates/ingress-controller-gatewayproxy.yaml

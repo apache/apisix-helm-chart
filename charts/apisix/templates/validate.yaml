@@ -18,6 +18,27 @@ limitations under the License.
      so these checks run before the other templates of this chart, which fail
      with less helpful errors on the values of chart versions before 2.16 */}}
 {{- include "apisix.etcd.validate" . }}
+{{- if include "apisix.deployment.composed" . }}
+{{- $controlPlane := include "apisix.deployment.planeConfig" (dict "context" . "name" "controlPlane") | fromYaml -}}
+{{- $dataPlane := include "apisix.deployment.planeConfig" (dict "context" . "name" "dataPlane") | fromYaml -}}
+{{- if not (or $controlPlane.enabled $dataPlane.enabled) }}
+{{- fail "apisix.deployment.composition.enabled requires controlPlane.enabled or dataPlane.enabled" }}
+{{- end }}
+{{- if or .Values.useDaemonSet .Values.hostNetwork .Values.service.http.hostPort .Values.apisix.ssl.hostPort }}
+{{- fail "apisix.deployment.composition.enabled does not support DaemonSet, hostNetwork, or hostPort" }}
+{{- end }}
+{{- if .Values.apisix.fullCustomConfig.enabled }}
+{{- fail "apisix.deployment.composition.enabled does not support apisix.fullCustomConfig.enabled; configure the rendered APISIX settings instead" }}
+{{- end }}
+{{- if .Values.service.labelsOverride }}
+{{- fail "apisix.deployment.composition.enabled does not support service.labelsOverride; custom selectors can overlap the legacy traditional selector during a topology migration" }}
+{{- end }}
+{{- range $key := list "app.kubernetes.io/name" "app.kubernetes.io/instance" "app.kubernetes.io/component" }}
+{{- if hasKey ($.Values.podLabels | default dict) $key }}
+{{- fail (printf "podLabels cannot override the composed plane selector label %s" $key) }}
+{{- end }}
+{{- end }}
+{{- end }}
 {{- /* Helm's schema regexp treats some Unicode whitespace as nonblank. */}}
 {{- if and (.Values.apisix.customPlugins).enabled (not (.Values.apisix.fullCustomConfig).enabled) }}
 {{- range $i, $plugin := .Values.apisix.customPlugins.plugins }}

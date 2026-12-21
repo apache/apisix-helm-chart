@@ -1,3 +1,4 @@
+{{- define "apisix.deployment" -}}
 #
 # Licensed to the Apache Software Foundation (ASF) under one or more
 # contributor license agreements.  See the NOTICE file distributed with
@@ -23,7 +24,7 @@ metadata:
     {{- include "apisix.labels" . | nindent 4 }}
 spec:
 {{- if and (not .Values.useDaemonSet) (not .Values.autoscaling.enabled) }}
-  replicas: {{ .Values.replicaCount }}
+  replicas: {{ include "apisix.replicaCount" . }}
 {{- end }}
   selector:
     matchLabels:
@@ -38,7 +39,13 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- $config := "" -}}
+        {{- if include "apisix.deployment.composed" . }}
+        {{- $config = include "apisix.configmap" . -}}
+        {{- else }}
+        {{- $config = include (print $.Template.BasePath "/configmap.yaml") . -}}
+        {{- end }}
+        checksum/config: {{ $config | sha256sum }}
         {{- if and (eq .Values.apisix.deployment.mode "standalone") (not .Values.apisix.deployment.standalone.existingConfigMap) }}
         checksum/standalone-config: {{ include (print $.Template.BasePath "/apisix-config-cm.yaml") . | sha256sum }}
         {{- end }}
@@ -75,7 +82,7 @@ spec:
       {{- end }}
       terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
       containers:
-        {{- $useTraditionalYaml := and (eq (include "apisix.deployment.role" $) "traditional") (eq .Values.apisix.deployment.role_traditional.config_provider "yaml") }}
+        {{- $useTraditionalYaml := and (eq (include "apisix.deployment.role" $) "traditional") (eq (include "apisix.deployment.configProvider" $) "yaml") }}
         - name: {{ .Chart.Name }}
           {{- with .Values.securityContext }}
           securityContext:
@@ -99,6 +106,7 @@ spec:
           {{- include "apisix.tplvalues.render" (dict "value" .Values.extraEnvVars "context" $) | nindent 12 }}
           {{- end }}
 
+          {{- if or (not (include "apisix.deployment.composed" .)) (ne .componentRole "data_plane") }}
           {{- if .Values.apisix.admin.credentials.secretName }}
             - name: APISIX_ADMIN_KEY
               valueFrom:
@@ -124,6 +132,7 @@ spec:
                 secretKeyRef:
                   name: {{ include "apisix.admin.credentials.generatedSecretName" . }}
                   key: viewer
+          {{- end }}
           {{- end }}
           {{- end }}
 
@@ -310,11 +319,7 @@ spec:
           securityContext:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          {{- if .Values.etcd.fullnameOverride }}
-          command: ['sh', '-c', "until nc -z {{ .Values.etcd.fullnameOverride }} {{ .Values.etcd.service.port }}; do echo waiting for etcd `date`; sleep 2; done;"]
-          {{ else }}
-          command: ['sh', '-c', "until nc -z {{ .Release.Name }}-etcd.{{ .Release.Namespace }}.svc.{{ .Values.etcd.clusterDomain }} {{ .Values.etcd.service.port }}; do echo waiting for etcd `date`; sleep 2; done;"]
-          {{- end }}
+          command: ['sh', '-c', "until nc -z {{ include "apisix.etcd.serviceHost" . }} {{ .Values.etcd.service.port }}; do echo waiting for etcd `date`; sleep 2; done;"]
         {{- end }}
         {{- if .Values.extraInitContainers }}
         {{- toYaml .Values.extraInitContainers | nindent 8 }}
@@ -392,3 +397,7 @@ spec:
       topologySpreadConstraints:
         {{- tpl (. | toYaml) $ | nindent 8 }}
       {{- end }}
+
+{{- end }}
+
+{{ include "apisix.renderPlanes" (dict "template" "apisix.deployment" "root" .) }}

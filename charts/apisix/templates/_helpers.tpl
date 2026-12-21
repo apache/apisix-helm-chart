@@ -11,18 +11,91 @@ Create a default fully qualified app name.
 We truncate at 63 chars because some Kubernetes name fields are limited to this (by the DNS naming spec).
 If release name contains chart name it will be used as a full name.
 */}}
+{{- define "apisix.untruncatedFullname" -}}
+{{- if .Values.fullnameOverride -}}
+{{- .Values.fullnameOverride -}}
+{{- else -}}
+{{- $name := default .Chart.Name .Values.nameOverride -}}
+{{- if contains $name .Release.Name -}}{{ .Release.Name }}
+{{- else -}}{{ printf "%s-%s" .Release.Name $name }}{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "apisix.baseFullname" -}}
+{{- include "apisix.untruncatedFullname" . | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+
 {{- define "apisix.fullname" -}}
-{{- if .Values.fullnameOverride }}
-{{- .Values.fullnameOverride | trunc 63 | trimSuffix "-" }}
-{{- else }}
-{{- $name := default .Chart.Name .Values.nameOverride }}
-{{- if contains $name .Release.Name }}
-{{- .Release.Name | trunc 63 | trimSuffix "-" }}
-{{- else }}
-{{- printf "%s-%s" .Release.Name $name | trunc 63 | trimSuffix "-" }}
-{{- end }}
-{{- end }}
-{{- end }}
+{{- $base := include "apisix.baseFullname" . -}}
+{{- if .componentName -}}
+{{- $limit := sub 43 (len .componentName) | int -}}
+{{- $untruncated := include "apisix.untruncatedFullname" . -}}
+{{- if gt (len $untruncated) $limit -}}
+{{- $hash := sha256sum $untruncated | trunc 8 -}}
+{{- $prefixLimit := sub $limit 10 | int -}}
+{{- printf "%s-%s-%s" ($base | trunc $prefixLimit | trimSuffix "-") $hash .componentName -}}
+{{- else -}}
+{{- printf "%s-%s" ($base | trunc $limit | trimSuffix "-") .componentName -}}
+{{- end -}}
+{{- else -}}{{ $base }}{{- end -}}
+{{- end -}}
+
+{{- define "apisix.suffixedName" -}}
+{{- $suffix := .suffix -}}
+{{- $context := .context -}}
+{{- $name := include "apisix.fullname" $context -}}
+{{- if $context.componentName -}}
+{{- $limit := sub 62 (len $suffix) | int -}}
+{{- printf "%s-%s" ($name | trunc $limit | trimSuffix "-") $suffix | trimSuffix "-" -}}
+{{- else -}}
+{{- printf "%s-%s" $name $suffix | trimSuffix "-" -}}
+{{- end -}}
+{{- end -}}
+
+{{/* Resolve each name once per release render in the owning Service's context. */}}
+{{- define "apisix.service.name" -}}
+{{- $root := .context.rootContext | default .context -}}
+{{- $cacheKey := printf "_apisixServiceName_%s" .suffix -}}
+{{- if not (hasKey $root $cacheKey) -}}
+{{- $template := dict "Name" (printf "%s/%s.yaml" $root.Template.BasePath .template) "BasePath" $root.Template.BasePath -}}
+{{- $ctx := merge (dict "Template" $template) $root -}}
+{{- if include "apisix.deployment.composed" $root -}}
+{{- $_ := set $ctx "componentName" .component -}}
+{{- $_ := set $ctx "componentRole" (replace "-" "_" .component) -}}
+{{- end -}}
+{{- $name := "" -}}
+{{- if .override -}}
+{{- if not (kindIs "string" .override) -}}
+{{- fail (printf "The %s Service name override must be a string" .suffix) -}}
+{{- end -}}
+{{- $name = tpl .override $ctx | trunc 63 | trimSuffix "-" -}}
+{{- if not (regexMatch "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" $name) -}}
+{{- fail (printf "The %s Service name override must render to a non-empty DNS label" .suffix) -}}
+{{- end -}}
+{{- else -}}
+{{- $name = include "apisix.suffixedName" (dict "context" $ctx "suffix" .suffix) -}}
+{{- end -}}
+{{- $_ := set $root $cacheKey $name -}}
+{{- end -}}
+{{- get $root $cacheKey -}}
+{{- end -}}
+
+{{- define "apisix.service.adminName" -}}
+{{- include "apisix.service.name" (dict "context" . "override" .Values.apisix.admin.serviceName "component" "control-plane" "suffix" "admin" "template" "service-admin") -}}
+{{- end -}}
+
+{{- define "apisix.service.controlName" -}}
+{{- include "apisix.service.name" (dict "context" . "override" .Values.control.service.name "component" "control-plane" "suffix" "control" "template" "service-control") -}}
+{{- end -}}
+
+{{- define "apisix.service.metricsName" -}}
+{{- include "apisix.service.name" (dict "context" . "override" .Values.apisix.prometheus.serviceName "component" "data-plane" "suffix" "prometheus-metrics" "template" "service-metrics") -}}
+{{- end -}}
+
+{{- define "apisix.service.gatewayName" -}}
+{{- $gateway := .Values.service.gateway | default dict -}}
+{{- include "apisix.service.name" (dict "context" . "override" $gateway.name "component" "data-plane" "suffix" "gateway" "template" "service-gateway") -}}
+{{- end -}}
 
 {{/*
 Create chart name and version as used by the chart label.
@@ -51,7 +124,15 @@ Selector labels
 {{- tpl (.Values.service.labelsOverride | toYaml) . }}
 {{- else }}
 app.kubernetes.io/name: {{ include "apisix.name" . }}
+{{- if .componentName }}
+{{- /* Helm release names are lowercase, so this cannot match a legacy instance. */}}
+app.kubernetes.io/instance: Composed-{{ include "apisix.fullname" . }}
+{{- else }}
 app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end }}
+{{- end }}
+{{- if .componentName }}
+app.kubernetes.io/component: {{ .componentName }}
 {{- end }}
 {{- end }}
 
@@ -60,11 +141,20 @@ Create the name of the service account to use
 */}}
 {{- define "apisix.serviceAccountName" -}}
 {{- if .Values.serviceAccount.create }}
-{{- default (include "apisix.fullname" .) .Values.serviceAccount.name }}
+{{- default (include "apisix.baseFullname" .) .Values.serviceAccount.name }}
 {{- else }}
 {{- default "default" .Values.serviceAccount.name }}
 {{- end }}
 {{- end }}
+
+{{/* Return the replica count for the selected component. */}}
+{{- define "apisix.replicaCount" -}}
+{{- if eq .componentName "control-plane" -}}
+{{- $plane := include "apisix.deployment.planeConfig" (dict "context" . "name" "controlPlane") | fromYaml -}}{{ $plane.replicaCount }}
+{{- else if eq .componentName "data-plane" -}}
+{{- $plane := include "apisix.deployment.planeConfig" (dict "context" . "name" "dataPlane") | fromYaml -}}{{ $plane.replicaCount }}
+{{- else -}}{{ .Values.replicaCount }}{{- end -}}
+{{- end -}}
 
 {{/*
 Renders a value that contains template.
@@ -101,9 +191,21 @@ prometheus:
 {{- merge .Values.apisix.pluginAttrs (include "apisix.basePluginAttrs" . | fromYaml) | toYaml -}}
 {{- end -}}
 
-{{/*
-Scheme to use while connecting etcd
-*/}}
+{{/* Keep the legacy hostname for existing releases and resolve the dependency's
+     actual Service name for composed planes. */}}
+{{- define "apisix.etcd.serviceHost" -}}
+{{- if .Values.etcd.fullnameOverride -}}
+{{- .Values.etcd.fullnameOverride -}}
+{{- else -}}
+{{- $serviceName := printf "%s-etcd" .Release.Name -}}
+{{- if .componentName -}}
+{{- $serviceName = include "common.names.fullname" .Subcharts.etcd -}}
+{{- end -}}
+{{- printf "%s.%s.svc.%s" $serviceName .Release.Namespace .Values.etcd.clusterDomain -}}
+{{- end -}}
+{{- end -}}
+
+{{/* Scheme to use while connecting etcd. */}}
 {{- define "apisix.etcd.auth.scheme" -}}
 {{- if .Values.etcd.auth.tls.enabled }}
 {{- "https" }}
@@ -138,7 +240,7 @@ Return the name of etcd password secret
 {{- else if .Values.externalEtcd.existingSecret }}
 {{- print .Values.externalEtcd.existingSecret }}
 {{- else if .Values.externalEtcd.user }}
-{{- printf "etcd-%s" (include "apisix.fullname" .) | trunc 63 | trimSuffix "-" }}
+{{- printf "etcd-%s" (include "apisix.baseFullname" .) | trunc 63 | trimSuffix "-" }}
 {{- end }}
 {{- end -}}
 
@@ -265,7 +367,7 @@ true
 Name of the Secret that holds the keys the chart generates.
 */}}
 {{- define "apisix.admin.credentials.generatedSecretName" -}}
-{{- printf "%s-admin-credentials" (include "apisix.fullname" .) -}}
+{{- printf "%s-admin-credentials" (include "apisix.baseFullname" .) -}}
 {{- end -}}
 
 {{/*
@@ -461,7 +563,7 @@ GatewayProxy that does not exist.
 {{- end -}}
 {{- $cp := $gp.provider.controlPlane -}}
 {{- /* the Service the controller chart's gatewayproxy.yaml uses when there are no endpoints */ -}}
-{{- $localService := printf "%s-admin" (include "apisix.fullname" .) -}}
+{{- $localService := include "apisix.service.adminName" . -}}
 {{- $explicitService := ($cp.service | default dict).name | default "" | toString -}}
 {{- $fallbackService := (($ic.apisix | default dict).adminService | default dict).name | default "" | toString -}}
 {{- $service := default $fallbackService $explicitService -}}
@@ -519,18 +621,72 @@ standalone mode), so it is rendered as a data plane. A traditional role on the
 yaml provider (API-driven standalone) is kept as configured; a control plane
 needs etcd and cannot run standalone.
 */}}
+{{- define "apisix.deployment.composed" -}}
+{{- $apisix := index .Values "apisix" | default dict -}}
+{{- $deployment := get $apisix "deployment" | default dict -}}
+{{- $composition := get $deployment "composition" | default dict -}}
+{{- if and (eq (get $deployment "mode" | default "traditional") "decoupled") (get $composition "enabled" | default false) }}true{{ end -}}
+{{- end -}}
+
 {{- define "apisix.deployment.role" -}}
-{{- $role := .Values.apisix.deployment.role -}}
-{{- if eq .Values.apisix.deployment.mode "standalone" -}}
+{{- $apisix := index .Values "apisix" | default dict -}}
+{{- $deployment := get $apisix "deployment" | default dict -}}
+{{- $composed := include "apisix.deployment.composed" . -}}
+{{- $role := default (get $deployment "role" | default "traditional") .componentRole -}}
+{{- if and $composed (not .componentRole) -}}
+{{- $control := include "apisix.deployment.planeConfig" (dict "context" . "name" "controlPlane") | fromYaml -}}
+{{- if $control.enabled }}{{- $role = "control_plane" }}{{- else }}{{- $role = "data_plane" }}{{- end -}}
+{{- end -}}
+{{- if eq (get $deployment "mode" | default "traditional") "standalone" -}}
 {{- if eq $role "control_plane" -}}
 {{- fail "apisix.deployment.mode \"standalone\" cannot run with apisix.deployment.role \"control_plane\": a control plane needs etcd" -}}
 {{- end -}}
-{{- if and (eq $role "traditional") (ne (default "etcd" .Values.apisix.deployment.role_traditional.config_provider) "yaml") -}}
+{{- if and (eq $role "traditional") (ne (default "etcd" (get (get $deployment "role_traditional" | default dict) "config_provider")) "yaml") -}}
 {{- $role = "data_plane" -}}
 {{- end -}}
 {{- end -}}
 {{- $role -}}
 {{- end -}}
+
+{{- define "apisix.deployment.planeConfig" -}}
+{{- $defaults := dict "enabled" true "replicaCount" 1 "autoscaling" (dict) "podDisruptionBudget" (dict) -}}
+{{- if eq .name "dataPlane" }}{{- $_ := set $defaults "replicaCount" 2 -}}{{- end -}}
+{{- $apisix := index .context.Values "apisix" | default dict -}}
+{{- $deployment := get $apisix "deployment" | default dict -}}
+{{- $plane := get $deployment .name | default dict -}}
+{{- mergeOverwrite $defaults (deepCopy $plane) | toYaml -}}
+{{- end -}}
+
+{{- define "apisix.renderPlanes" -}}
+{{- $root := .root -}}
+{{- if and (include "apisix.deployment.composed" $root) (not $root.componentName) -}}
+{{- range $key, $name := dict "controlPlane" "control-plane" "dataPlane" "data-plane" -}}
+{{- $plane := include "apisix.deployment.planeConfig" (dict "context" $root "name" $key) | fromYaml -}}
+{{- if $plane.enabled -}}
+{{- $ctx := merge (dict "componentName" $name "componentRole" (replace "-" "_" $name) "rootContext" $root) (deepCopy (omit $root "Subcharts")) -}}
+{{- $_ := set $ctx "Subcharts" $root.Subcharts -}}
+{{- $_ := set $ctx.Values "autoscaling" (mergeOverwrite (deepCopy $root.Values.autoscaling) (deepCopy ($plane.autoscaling | default dict))) -}}
+{{- $pdb := deepCopy $root.Values.podDisruptionBudget -}}
+{{- $planePdb := deepCopy ($plane.podDisruptionBudget | default dict) -}}
+{{- if hasKey $planePdb "minAvailable" }}{{- $_ := unset $pdb "maxUnavailable" }}{{- end -}}
+{{- if hasKey $planePdb "maxUnavailable" }}{{- $_ := unset $pdb "minAvailable" }}{{- end -}}
+{{- $_ := set $ctx.Values "podDisruptionBudget" (mergeOverwrite $pdb $planePdb) -}}
+{{- if eq $.template "apisix.pdb" -}}
+{{- $_ := set $ctx "pdbAllowZero" (hasKey $planePdb "minAvailable") -}}
+{{- end -}}
+{{- $manifest := include $.template $ctx | trim -}}
+{{- if $manifest }}
+---
+{{ $manifest }}
+{{ end -}}
+{{- end -}}
+{{- end -}}
+{{- else -}}
+{{ include .template $root }}
+{{- end -}}
+{{- end -}}
+
+{{/* The Admin Service is owned by the control plane in a composed release. */}}
 
 {{/*
 The config provider APISIX runs with, following the config_provider values
@@ -539,7 +695,7 @@ that configmap.yaml renders for each role.
 {{- define "apisix.deployment.configProvider" -}}
 {{- $role := include "apisix.deployment.role" . -}}
 {{- if eq $role "traditional" -}}
-{{- default "etcd" .Values.apisix.deployment.role_traditional.config_provider -}}
+{{- default "etcd" (get (get (index .Values.apisix "deployment") "role_traditional" | default dict) "config_provider") -}}
 {{- else if eq $role "data_plane" -}}
 {{- eq .Values.apisix.deployment.mode "standalone" | ternary "yaml" "etcd" -}}
 {{- else -}}
