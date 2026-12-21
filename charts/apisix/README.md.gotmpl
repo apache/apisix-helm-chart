@@ -96,7 +96,10 @@ If you set `ingress-controller.gatewayProxy.publishService`, update its
 
 Each plane has its own Deployment, configuration, selectors, Services, replicas,
 `autoscaling` and `podDisruptionBudget` overrides. Overrides inherit the top-level
-settings. Both planes share the release ServiceAccount and etcd credentials.
+settings. For upgrade compatibility, a top-level `podDisruptionBudget.minAvailable: 0`
+keeps the traditional chart behavior and falls back to `maxUnavailable`. To explicitly
+allow zero for a composed plane, set `minAvailable: 0` under that plane's
+`podDisruptionBudget` override. Both planes share the release ServiceAccount and etcd credentials.
 Gateway ingress targets the data plane; Admin and Control ingress target the
 control plane. The data plane Admin API is disabled in decoupled mode, and the
 Admin Service is rendered only for the control plane. The Control Service

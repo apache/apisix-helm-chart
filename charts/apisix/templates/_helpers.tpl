@@ -671,6 +671,9 @@ needs etcd and cannot run standalone.
 {{- if hasKey $planePdb "minAvailable" }}{{- $_ := unset $pdb "maxUnavailable" }}{{- end -}}
 {{- if hasKey $planePdb "maxUnavailable" }}{{- $_ := unset $pdb "minAvailable" }}{{- end -}}
 {{- $_ := set $ctx.Values "podDisruptionBudget" (mergeOverwrite $pdb $planePdb) -}}
+{{- if eq $.template "apisix.pdb" -}}
+{{- $_ := set $ctx "pdbAllowZero" (hasKey $planePdb "minAvailable") -}}
+{{- end -}}
 {{- $manifest := include $.template $ctx | trim -}}
 {{- if $manifest }}
 ---

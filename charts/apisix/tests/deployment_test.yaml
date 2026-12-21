@@ -21,3 +21,16 @@ tests:
     asserts:
       - isKind:
           of: DaemonSet
+  - it: preserves the legacy PDB fallback for zero minAvailable in traditional mode
+    set:
+      etcd.auth.token.enabled: false
+      podDisruptionBudget.enabled: true
+      podDisruptionBudget.minAvailable: 0
+    asserts:
+      - notExists:
+          path: spec.minAvailable
+        template: pdb.yaml
+      - equal:
+          path: spec.maxUnavailable
+          value: 1
+        template: pdb.yaml

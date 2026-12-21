@@ -29,7 +29,9 @@ metadata:
     {{- include "apisix.labels" . | nindent 4 }}
 spec:
 {{- $minAvailable := .Values.podDisruptionBudget.minAvailable }}
-{{- if and (not (kindIs "invalid" $minAvailable)) (ne (toString $minAvailable) "") }}
+{{- /* Keep the old top-level zero behavior; only a plane-local override opts into zero. */}}
+{{- $allowZero := get . "pdbAllowZero" | default false }}
+{{- if or $minAvailable (and $allowZero (eq (toString $minAvailable) "0")) }}
   minAvailable: {{ $minAvailable }}
 {{- else }}
   maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
