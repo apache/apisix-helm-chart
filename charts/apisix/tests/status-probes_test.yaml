@@ -95,6 +95,15 @@ tests:
           value: /status/ready
         template: deployment.yaml
 
+  - it: enables the new probes for the official image with an automatic digest
+    set:
+      image.digest: auto
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+          value: /status/ready
+        template: deployment.yaml
+
   - it: preserves TCP readiness for an unversioned image tag in auto mode
     set:
       image.tag: latest
@@ -112,6 +121,37 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].readinessProbe.httpGet.path
           value: /status/ready
+        template: deployment.yaml
+
+  - it: preserves TCP readiness for a versioned custom image in auto mode
+    set:
+      image.repository: registry.example/apisix
+      image.tag: 3.21.0-ubuntu
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.tcpSocket.port
+          value: 9080
+        template: deployment.yaml
+      - notExists:
+          path: spec.template.spec.containers[0].startupProbe
+        template: deployment.yaml
+      - notExists:
+          path: spec.template.spec.containers[0].livenessProbe
+        template: deployment.yaml
+
+  - it: preserves TCP readiness when a fixed digest is selected in auto mode
+    set:
+      image.digest: sha256:0123456789abcdef
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.tcpSocket.port
+          value: 9080
+        template: deployment.yaml
+      - notExists:
+          path: spec.template.spec.containers[0].startupProbe
+        template: deployment.yaml
+      - notExists:
+          path: spec.template.spec.containers[0].livenessProbe
         template: deployment.yaml
 
   - it: keeps default probes when older values omit the probe map

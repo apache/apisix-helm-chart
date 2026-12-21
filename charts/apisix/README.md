@@ -142,17 +142,19 @@ outage does not itself trigger a liveness restart. `apisix.status.port` configur
 both the listener and the named container port. No Service exposes this listener.
 Set `apisix.status.enabled: false` to omit the listener port and default probes.
 The null default enables the new probes for generated configuration when the
-image tag indicates APISIX 3.13.0 or later. It preserves legacy readiness for
-older or unversioned tags, fullCustomConfig, host-network deployments that did
-not previously have a status listener, and configurations that use a loopback
-status address or already use the status port for another TCP listener. For
-custom images and digest overrides, verify that the image implements `/status`
-and `/status/ready` before enabling the probes. To use
-the new probes in those cases, enable the listener on an address reachable by
-the kubelet and choose a free port. For host networking, also reserve
-the port on every eligible node. The chart rejects collisions with known
-configured listeners when the status listener is explicitly enabled. Review
-custom NGINX snippets and extra containers for additional listeners.
+image is `apache/apisix`, the tag indicates APISIX 3.13.0 or later, and no
+fixed digest is selected. It preserves legacy readiness for older or
+unversioned tags, custom repositories, explicit digest overrides,
+fullCustomConfig, host-network deployments that did not previously have a
+status listener, and configurations that use a loopback status address or
+already use the status port for another TCP listener. For custom images and
+digest overrides, verify that the image implements `/status` and
+`/status/ready` before setting `apisix.status.enabled: true`. Enable the
+listener on an address reachable by the kubelet and choose a free port. For
+host networking, also reserve the port on every eligible node. The chart
+rejects collisions with known configured listeners when the status listener
+is explicitly enabled. Review custom NGINX snippets and extra containers for
+additional listeners.
 For fullCustomConfig, enable it only when the custom configuration defines matching `/status` and
 `/status/ready` handlers.
 Use `apisix.status.probes` to override individual Kubernetes probe fields (or set
