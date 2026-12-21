@@ -17,12 +17,8 @@
 # limitations under the License.
 
 {{- if (.Values.ingress.enabled) -}}
-<<<<<<< HEAD
 {{- $root := .rootContext | default . -}}
 {{- $fullName := include "apisix.fullname" $root -}}
-=======
-{{- $fullName := include "apisix.fullname" . -}}
->>>>>>> 5bb6501 (refactor(ingress): keep service naming with topology PR)
 {{- $svcPort := .Values.ingress.servicePort | default .Values.service.http.servicePort -}}
 {{- $gatewayService := include "apisix.ingress.gatewayServiceName" . -}}
 {{- if and .Values.ingress.className (not (semverCompare ">=1.18-0" .Capabilities.KubeVersion.GitVersion)) }}
@@ -71,20 +67,12 @@ spec:
             pathType: ImplementationSpecific
             backend:
               service:
-<<<<<<< HEAD
                 name: {{ $gatewayService | quote }}
-=======
-                name: {{ $fullName }}-gateway
->>>>>>> 5bb6501 (refactor(ingress): keep service naming with topology PR)
                 port:
                   number:  {{ $svcPort }}
             {{- else }}
             backend:
-<<<<<<< HEAD
               serviceName: {{ $gatewayService | quote }}
-=======
-              serviceName: {{ $fullName }}-gateway
->>>>>>> 5bb6501 (refactor(ingress): keep service naming with topology PR)
               servicePort: {{ $svcPort }}
             {{- end }}
           {{- end }}

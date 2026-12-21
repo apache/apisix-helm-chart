@@ -14,22 +14,13 @@ Control plane only: this release has no gateway Service.
   {{- end }}
 {{- end }}
 {{- else if contains "NodePort" .Values.service.type }}
-<<<<<<< HEAD
   export NODE_PORT=$(kubectl get --namespace {{ .Release.Namespace }} -o jsonpath="{.spec.ports[0].nodePort}" services {{ include "apisix.ingress.gatewayServiceName" $ }})
-=======
-  export NODE_PORT=$(kubectl get --namespace {{ .Release.Namespace }} -o jsonpath="{.spec.ports[0].nodePort}" services {{ include "apisix.fullname" . }}-gateway)
->>>>>>> 5bb6501 (refactor(ingress): keep service naming with topology PR)
   export NODE_IP=$(kubectl get nodes --namespace {{ .Release.Namespace }} -o jsonpath="{.items[0].status.addresses[0].address}")
   echo http://$NODE_IP:$NODE_PORT
 {{- else if contains "LoadBalancer" .Values.service.type }}
      NOTE: It may take a few minutes for the LoadBalancer IP to be available.
-<<<<<<< HEAD
            You can watch the status of by running 'kubectl get --namespace {{ .Release.Namespace }} svc -w {{ include "apisix.ingress.gatewayServiceName" $ }}'
   export SERVICE_IP=$(kubectl get svc --namespace {{ .Release.Namespace }} {{ include "apisix.ingress.gatewayServiceName" $ }} --template "{{"{{ range (index .status.loadBalancer.ingress 0) }}{{.}}{{ end }}"}}")
-=======
-           You can watch the status of by running 'kubectl get --namespace {{ .Release.Namespace }} svc -w {{ include "apisix.fullname" . }}-gateway'
-  export SERVICE_IP=$(kubectl get svc --namespace {{ .Release.Namespace }} {{ include "apisix.fullname" . }}-gateway --template "{{"{{ range (index .status.loadBalancer.ingress 0) }}{{.}}{{ end }}"}}")
->>>>>>> 5bb6501 (refactor(ingress): keep service naming with topology PR)
   echo http://$SERVICE_IP:{{ .Values.service.http.servicePort }}
 {{- else if contains "ClusterIP" .Values.service.type }}
   {{- $selectorLabels := include "apisix.selectorLabels" $ctx | fromYaml -}}

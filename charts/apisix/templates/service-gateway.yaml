@@ -19,11 +19,7 @@
 apiVersion: v1
 kind: Service
 metadata:
-<<<<<<< HEAD
   name: {{ include "apisix.ingress.gatewayServiceName" . | quote }}
-=======
-  name: {{ include "apisix.fullname" . }}-gateway
->>>>>>> 5bb6501 (refactor(ingress): keep service naming with topology PR)
   namespace: {{ .Release.Namespace }}
   annotations:
     {{- range $key, $value := .Values.service.annotations }}
