@@ -134,23 +134,39 @@ Recommended migration sequence:
 
 The bundled ingress integration derives the Admin Service and `publishService` from the current release. A control-plane-only composition does not publish a gateway Service, while a data plane publishes its gateway Service automatically.
 
-A release that reuses values from an older chart keeps the old allowlist, including
-any public CIDRs already stored in the release values. A release that adopts the new
-defaults keeps the base loopback list and receives private ranges when the bundled
-controller is enabled. The change in this chart is the controller-specific appended
-list. Render both paths before upgrading and set the actual source CIDRs explicitly
-when the cluster uses SNAT, host networking, or non-private Pod ranges:
+## Admin API source networks
+
+The default allowlist includes loopback. With the bundled ingress controller
+enabled it additionally allows RFC1918 IPv4 and IPv6 ULA networks instead of
+all Internet addresses. These are private ranges, not discovered Pod CIDRs.
+Set `apisix.admin.allow.ipList` and `ingressControllerExtraIpList` to the actual
+source CIDRs observed in your cluster, including SNAT and hostNetwork traffic.
+An empty `ipList` falls back to loopback; set the extra list to `[]` to append
+nothing. Public access requires explicitly specifying `0.0.0.0/0` or `::/0`.
+
+Kubernetes namespaces have no inherent CIDR. Use NetworkPolicy namespace and
+Pod selectors for namespace identity, together with APISIX's IP allowlist.
+Clusters with non-private Pod ranges need explicit CIDRs before enabling the
+controller. Review existing Admin clients when upgrading. The Admin API still requires a key.
+
+Before upgrading a release that uses the bundled controller, compare the
+`deployment.admin.allow_admin` list in the rendered `config.yaml`. With the previous
+chart defaults, `--reuse-values` keeps `127.0.0.1/24`, `0.0.0.0/0`, and `::/0`.
+`--reset-then-reuse-values` (Helm 3.14+) uses the new defaults and replaces the
+public entries with `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, and `fc00::/7`.
+Explicitly configured CIDRs still take precedence in both upgrade paths.
 
 ```sh
-helm upgrade RELEASE apisix/apisix --reuse-values --dry-run=server --debug \
-  --set ingress-controller.enabled=true
-helm upgrade RELEASE apisix/apisix --reset-then-reuse-values --dry-run=server --debug \
-  --set ingress-controller.enabled=true
+helm upgrade RELEASE apisix/apisix -n NAMESPACE --version CHART_VERSION \
+  --reuse-values --dry-run=server --hide-secret
+helm upgrade RELEASE apisix/apisix -n NAMESPACE --version CHART_VERSION \
+  --reset-then-reuse-values --dry-run=server --hide-secret
 ```
 
-The first command preserves values from the existing release. The second applies the
-current chart defaults before reusing explicitly configured values. Use the Helm
-version supported by your deployment tooling for `--reset-then-reuse-values`.
+If any client source falls outside the resulting list, set the controller source
+CIDRs in `apisix.admin.allow.ingressControllerExtraIpList` and other Admin client
+CIDRs in `apisix.admin.allow.ipList` before upgrading. Reuse of old defaults only
+applies to the upgrade paths supported by the chart version you are upgrading from.
 
 ## Prerequisites
 
@@ -756,7 +772,7 @@ keyring.
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | affinity | object | `{}` | Set affinity for Apache APISIX deploy |
-| apisix.admin.allow.ingressControllerExtraIpList | list | `["0.0.0.0/0","::/0"]` | Client IP CIDRs appended to ipList when ingress-controller.enabled is true, so that the bundled ingress controller can reach the Admin API. Narrow it to the ingress controller Pod CIDR, or set it to [] to append nothing. |
+| apisix.admin.allow.ingressControllerExtraIpList | list | `["10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","fc00::/7"]` | Client IP CIDRs appended to ipList when ingress-controller.enabled is true, so that the bundled ingress controller can reach the Admin API. Narrow it to the ingress controller Pod CIDR, or set it to [] to append nothing. |
 | apisix.admin.allow.ipList | list | `["127.0.0.1/24"]` | The client IP CIDR allowed to access Apache APISIX Admin API service. |
 | apisix.admin.cors | bool | `true` | Admin API support CORS response headers |
 | apisix.admin.credentials | object | `{"admin":"","secretAdminKey":"","secretName":"","secretViewerKey":"","viewer":""}` | Admin API credentials. Leave `admin` and `viewer` empty to let the chart generate random keys. They are stored in the Secret `<fullname>-admin-credentials` and kept across upgrades. Tools that render the chart without access to the cluster (`helm template`, Argo CD) cannot keep generated keys; use `secretName` with them. The publicly known keys that chart versions before 3.0.0 used as defaults are rejected. |
