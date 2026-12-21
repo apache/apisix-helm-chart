@@ -134,6 +134,35 @@ Recommended migration sequence:
 
 The bundled ingress integration derives the Admin Service and `publishService` from the current release. A control-plane-only composition does not publish a gateway Service, while a data plane publishes its gateway Service automatically.
 
+## Graceful shutdown
+
+Existing releases keep their configured termination grace period and lifecycle
+hooks. The default remains a 30-second grace period with a `sleep 30` hook.
+To opt in to the generated drain hook, apply the following values.
+
+```yaml
+terminationGracePeriodSeconds: 300
+gracefulShutdown:
+  enabled: true
+lifecycle:
+  preStop: null
+```
+
+The generated hook gives endpoint removal time to propagate. Kubernetes then sends the
+image's stop signal (`SIGQUIT` for the official APISIX image) and NGINX drains
+active requests. The grace period must cover the hook, the worker shutdown
+timeout (`apisix.nginx.workerShutdownTimeout`) and the safety margin. The
+example gives the default 10-second hook, 240-second worker timeout and 5-second
+margin at least 255 seconds in total. Choose the timeout for your workload.
+
+For `apisix.fullCustomConfig`, set `lifecycle.preStop` and size the grace period
+using the worker timeout in your own configuration.
+
+A configured `lifecycle.preStop` takes precedence. If you retain a custom hook,
+you can retain its existing values and continue to manage its time budget.
+When opting in, the generated hook cannot affect Pods already running with a
+previous revision. Test a subsequent rollout to verify the new settings.
+
 ## Prerequisites
 
 * Kubernetes v1.14+
@@ -963,6 +992,8 @@ keyring.
 | extraVolumes | list | `[]` | Additional `volume`, See [Kubernetes Volumes](https://kubernetes.io/docs/concepts/storage/volumes/) for the detail. |
 | fullnameOverride | string | `""` | String to fully override the chart fullname |
 | global.imagePullSecrets | list | `[]` | Global Docker registry secret names as an array |
+| gracefulShutdown | object | `{"enabled":false,"preStopSeconds":10,"safetyMarginSeconds":5}` | Opt-in endpoint-drain hook. Clear lifecycle.preStop to use it. |
+| gracefulShutdown.safetyMarginSeconds | int | `5` | Time reserved beyond preStop and nginx workerShutdownTimeout. |
 | hostNetwork | bool | `false` | Use the host's network namespace |
 | image.pullPolicy | string | `"IfNotPresent"` | Apache APISIX image pull policy |
 | image.repository | string | `"apache/apisix"` | Apache APISIX image repository |
