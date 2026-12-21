@@ -27,7 +27,7 @@ tests:
           value: 300
       - equal:
           path: spec.template.spec.containers[0].lifecycle.preStop.exec.command
-          value: [/bin/sh, -c, sleep 10]
+          value: [/bin/sh, -c, sleep 10; kill -QUIT 1]
   - it: keeps a legacy custom hook and short grace period unchanged
     template: deployment.yaml
     set:
@@ -97,7 +97,7 @@ tests:
     asserts:
       - equal:
           path: spec.template.spec.containers[0].lifecycle.preStop.exec.command
-          value: [/bin/sh, -c, sleep 0]
+          value: [/bin/sh, -c, sleep 0; kill -QUIT 1]
 
   - it: requires an explicit hook when full custom configuration owns the worker timeout
     template: deployment.yaml

@@ -264,7 +264,7 @@ spec:
           {{- if lt (int .Values.terminationGracePeriodSeconds) (int $minimum) }}
           {{- fail (printf "terminationGracePeriodSeconds must be at least %d for endpoint drain and worker shutdown" $minimum) }}
           {{- end }}
-          {{- $_ := set $lifecycle "preStop" (dict "exec" (dict "command" (list "/bin/sh" "-c" (printf "sleep %d" (int $preStopSeconds))))) }}
+          {{- $_ := set $lifecycle "preStop" (dict "exec" (dict "command" (list "/bin/sh" "-c" (printf "sleep %d; kill -QUIT 1" (int $preStopSeconds))))) }}
           {{- end }}
           {{- with $lifecycle }}
           lifecycle:

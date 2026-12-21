@@ -148,11 +148,15 @@ lifecycle:
   preStop: null
 ```
 
-The generated hook gives endpoint removal time to propagate. Kubernetes then sends the
-image's stop signal (`SIGQUIT` for the official APISIX image) and NGINX drains
-active requests. The grace period must cover the hook, the worker shutdown
-timeout (`apisix.nginx.workerShutdownTimeout`) and the safety margin. The
-example gives the default 10-second hook, 240-second worker timeout and 5-second
+The generated hook gives endpoint removal time to propagate, then sends
+`SIGQUIT` to the APISIX process in container PID 1 so NGINX drains active
+requests. The hook sends the signal itself and does not rely on the container
+runtime to honor the image `STOPSIGNAL`. It assumes the official APISIX image
+runs APISIX as PID 1. For a custom image or an image with a wrapper process,
+provide an explicit `lifecycle.preStop` that matches its shutdown contract.
+The grace period must cover the hook, the worker shutdown timeout
+(`apisix.nginx.workerShutdownTimeout`) and the safety margin. The example
+gives the default 10-second hook, 240-second worker timeout and 5-second
 margin at least 255 seconds in total. Choose the timeout for your workload.
 
 For `apisix.fullCustomConfig`, set `lifecycle.preStop` and size the grace period
