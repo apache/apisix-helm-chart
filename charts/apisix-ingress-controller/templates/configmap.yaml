@@ -36,6 +36,10 @@ data:
     exec_adc_timeout: {{ .Values.config.execADCTimeout | default "15s" }}
     disable_gateway_api: {{ .Values.config.disableGatewayAPI | default false }}
     listener_port_match_mode: {{ .Values.config.listenerPortMatchMode | default "auto" }}
+    {{- with .Values.config.namespaceSelector }}
+    namespace_selector:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
     provider:
       type: {{ .Values.config.provider.type | default "apisix" }}
       sync_period: {{ .Values.config.provider.syncPeriod | default "1s" }}
