@@ -3207,6 +3207,28 @@ entries:
   - annotations:
       artifacthub.io/prerelease: "true"
     apiVersion: v2
+    appVersion: 2.3.0
+    created: "2026-12-23T00:14:19.422945201Z"
+    description: Apache APISIX Ingress Controller for Kubernetes
+    digest: f50a2073fbcedbe8f56320b3e9948d4e5265601def5bac68b6d132299f3afb6d
+    icon: https://apache.org/logos/res/apisix/apisix.png
+    keywords:
+    - ingress
+    - apisix
+    - nginx
+    - crd
+    maintainers:
+    - name: tao12345666333
+    name: apisix-ingress-controller
+    sources:
+    - https://github.com/apache/apisix-helm-chart
+    type: application
+    urls:
+    - https://github.com/apache/apisix-helm-chart/releases/download/apisix-ingress-controller-1.6.0/apisix-ingress-controller-1.6.0.tgz
+    version: 1.6.0
+  - annotations:
+      artifacthub.io/prerelease: "true"
+    apiVersion: v2
     appVersion: 2.2.0
     created: "2026-12-10T06:47:50.761097312Z"
     description: Apache APISIX Ingress Controller for Kubernetes
@@ -4188,4 +4210,4 @@ entries:
     urls:
     - https://github.com/apache/apisix-helm-chart/releases/download/apisix-ingress-controller-0.6.0/apisix-ingress-controller-0.6.0.tgz
     version: 0.6.0
-generated: "2026-12-10T06:47:50.761403295Z"
+generated: "2026-12-23T00:14:19.42335143Z"
