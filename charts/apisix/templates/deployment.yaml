@@ -236,7 +236,37 @@ spec:
             {{- end}}
             timeoutSeconds: 1
           {{- end }}
-          {{- with .Values.lifecycle }}
+          {{- $lifecycle := deepCopy (.Values.lifecycle | default dict) }}
+          {{- $graceful := .Values.gracefulShutdown | default dict }}
+          {{- if and (hasKey $lifecycle "preStop") (eq $lifecycle.preStop nil) }}
+          {{- $_ := unset $lifecycle "preStop" }}
+          {{- end }}
+          {{- if and $graceful.enabled (not (hasKey $lifecycle "preStop")) }}
+          {{- if .Values.apisix.fullCustomConfig.enabled }}
+          {{- fail "automatic graceful shutdown requires generated APISIX configuration; use lifecycle.preStop with fullCustomConfig" }}
+          {{- end }}
+          {{- $preStopSeconds := dig "preStopSeconds" 10 $graceful }}
+          {{- $safetyMarginSeconds := dig "safetyMarginSeconds" 5 $graceful }}
+          {{- if lt (int $preStopSeconds) 0 }}
+          {{- fail "gracefulShutdown.preStopSeconds must be non-negative" }}
+          {{- end }}
+          {{- if lt (int $safetyMarginSeconds) 0 }}
+          {{- fail "gracefulShutdown.safetyMarginSeconds must be non-negative" }}
+          {{- end }}
+          {{- if lt (int .Values.terminationGracePeriodSeconds) 0 }}
+          {{- fail "terminationGracePeriodSeconds must be non-negative" }}
+          {{- end }}
+          {{- $timeout := default "240s" .Values.apisix.nginx.workerShutdownTimeout | toString }}
+          {{- if not (regexMatch "^[0-9]+s$" $timeout) }}
+          {{- fail "automatic graceful shutdown requires apisix.nginx.workerShutdownTimeout in whole seconds (e.g. 240s); use lifecycle.preStop for other formats" }}
+          {{- end }}
+          {{- $minimum := add (trimSuffix "s" $timeout | int) (int $preStopSeconds) (int $safetyMarginSeconds) }}
+          {{- if lt (int .Values.terminationGracePeriodSeconds) (int $minimum) }}
+          {{- fail (printf "terminationGracePeriodSeconds must be at least %d for endpoint drain and worker shutdown" $minimum) }}
+          {{- end }}
+          {{- $_ := set $lifecycle "preStop" (dict "exec" (dict "command" (list "/bin/sh" "-c" (printf "sleep %d; kill -QUIT 1" (int $preStopSeconds))))) }}
+          {{- end }}
+          {{- with $lifecycle }}
           lifecycle:
             {{- toYaml . | nindent 12 }}
           {{- end }}
