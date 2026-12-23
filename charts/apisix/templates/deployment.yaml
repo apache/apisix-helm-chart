@@ -88,7 +88,15 @@ spec:
           securityContext:
             {{- . | toYaml | nindent 12 }}
           {{- end }}
-          image: "{{ .Values.image.repository }}:{{ default .Chart.AppVersion .Values.image.tag }}"
+          {{- $imageTag := default .Chart.AppVersion .Values.image.tag | toString }}
+          {{- $imageDigest := .Values.image.digest }}
+          {{- if eq $imageDigest "auto" }}
+            {{- $imageDigest = "" }}
+            {{- if and (eq .Values.image.repository "apache/apisix") (eq $imageTag "3.21.0-ubuntu") }}
+              {{- $imageDigest = "sha256:398ded33cde36b60ca7f5dd58e8d8132b41afffaf7ac4bb72db8491fc316fe55" }}
+            {{- end }}
+          {{- end }}
+          image: "{{ .Values.image.repository }}{{ if $imageDigest }}@{{ $imageDigest }}{{ else }}:{{ $imageTag }}{{ end }}"
           {{- if eq .Values.apisix.deployment.mode "standalone" }}
           command: ["sh", "-c","ln -s /apisix-config/apisix.yaml /usr/local/apisix/conf/apisix.yaml && exec /docker-entrypoint.sh docker-start"]
           {{- end }}
@@ -310,7 +318,14 @@ spec:
       initContainers:
         {{- if .Values.etcd.enabled }}
         - name: wait-etcd
-          image: {{ .Values.initContainer.image }}:{{ .Values.initContainer.tag }}
+          {{- $waitDigest := .Values.initContainer.digest }}
+          {{- if eq $waitDigest "auto" }}
+            {{- $waitDigest = "" }}
+            {{- if and (eq .Values.initContainer.image "busybox") (eq (toString .Values.initContainer.tag) "1.28") }}
+              {{- $waitDigest = "sha256:141c253bc4c3fd0a201d32dc1f493bcf3fff003b6df416dea4f41046e0f37d47" }}
+            {{- end }}
+          {{- end }}
+          image: "{{ .Values.initContainer.image }}{{ if $waitDigest }}@{{ $waitDigest }}{{ else }}:{{ .Values.initContainer.tag }}{{ end }}"
           {{- with .Values.initContainer.resources }}
           resources:
             {{- toYaml . | nindent 12 }}

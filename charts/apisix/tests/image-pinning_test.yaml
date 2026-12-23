@@ -1,0 +1,143 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: APISIX image pinning
+release:
+  name: apisix
+  namespace: gateway
+tests:
+  - it: pins the default APISIX and wait-etcd images without changing the bundled etcd image
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "apisix")].image
+          value: apache/apisix@sha256:398ded33cde36b60ca7f5dd58e8d8132b41afffaf7ac4bb72db8491fc316fe55
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - equal:
+          path: spec.template.spec.initContainers[?(@.name == "wait-etcd")].image
+          value: busybox@sha256:141c253bc4c3fd0a201d32dc1f493bcf3fff003b6df416dea4f41046e0f37d47
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "etcd")].image
+          value: docker.io/bitnamilegacy/etcd@sha256:db0fec3c3fa1d508faf8d1b03e4976ea54e4e3f368335d66f4b1313662f37483
+        documentSelector:
+          path: $[?(@.kind == "StatefulSet")]
+
+  - it: pins a compatible bundled etcd image and upgrade hook when explicitly configured
+    set:
+      etcd.image.tag: 3.6.4-debian-12-r3
+      etcd.image.digest: sha256:db0fec3c3fa1d508faf8d1b03e4976ea54e4e3f368335d66f4b1313662f37483
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "etcd")].image
+          value: docker.io/bitnamilegacy/etcd@sha256:db0fec3c3fa1d508faf8d1b03e4976ea54e4e3f368335d66f4b1313662f37483
+        documentSelector:
+          path: $[?(@.kind == "StatefulSet")]
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "pre-upgrade-job")].image
+          value: docker.io/bitnamilegacy/etcd@sha256:db0fec3c3fa1d508faf8d1b03e4976ea54e4e3f368335d66f4b1313662f37483
+        documentSelector:
+          path: $[?(@.kind == "Job" && @.metadata.name == "apisix-etcd-pre-upgrade")]
+
+  - it: falls back to tags when a digest is explicitly cleared
+    set:
+      image.digest: ""
+      image.tag: custom
+      initContainer.digest: ""
+      initContainer.tag: wait-custom
+      etcd.image.digest: ""
+      etcd.image.tag: 3.6.4-debian-12-r3
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "apisix")].image
+          value: apache/apisix:custom
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - equal:
+          path: spec.template.spec.initContainers[?(@.name == "wait-etcd")].image
+          value: busybox:wait-custom
+        documentSelector:
+          path: $[?(@.kind == "Deployment" || @.kind == "DaemonSet")]
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "etcd")].image
+          value: docker.io/bitnamilegacy/etcd:3.6.4-debian-12-r3
+        documentSelector:
+          path: $[?(@.kind == "StatefulSet")]
+
+  - it: allows an explicit old bundled etcd tag override when its digest is cleared
+    set:
+      etcd.image.tag: custom
+      etcd.image.digest: ""
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "etcd")].image
+          value: docker.io/bitnamilegacy/etcd:custom
+        documentSelector:
+          path: $[?(@.kind == "StatefulSet")]
+
+  - it: preserves old APISIX tag and wait-etcd repository overrides without a digest field
+    template: deployment.yaml
+    set:
+      image.tag: custom
+      initContainer.image: registry.example/busybox
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "apisix")].image
+          value: apache/apisix:custom
+      - equal:
+          path: spec.template.spec.initContainers[?(@.name == "wait-etcd")].image
+          value: registry.example/busybox:1.28
+
+  - it: preserves old APISIX repository and wait-etcd tag overrides without a digest field
+    template: deployment.yaml
+    set:
+      image.repository: registry.example/apisix
+      initContainer.tag: "1.36"
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "apisix")].image
+          value: registry.example/apisix:3.21.0-ubuntu
+      - equal:
+          path: spec.template.spec.initContainers[?(@.name == "wait-etcd")].image
+          value: busybox:1.36
+
+  - it: uses the supplied digest for a mirrored APISIX image
+    template: deployment.yaml
+    set:
+      image.repository: registry.example/apisix
+      image.digest: sha256:398ded33cde36b60ca7f5dd58e8d8132b41afffaf7ac4bb72db8491fc316fe55
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "apisix")].image
+          value: registry.example/apisix@sha256:398ded33cde36b60ca7f5dd58e8d8132b41afffaf7ac4bb72db8491fc316fe55
+
+  - it: uses external endpoints and omits bundled workloads when explicitly disabled
+    set:
+      etcd.enabled: false
+      externalEtcd.host:
+        - http://etcd.storage.svc:2379
+    asserts:
+      - notExists:
+          path: $[?(@.kind == "StatefulSet")]
+      - notExists:
+          path: spec.template.spec.initContainers[?(@.name == "wait-etcd")]
+        template: deployment.yaml
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: deployment.etcd.host
+          value:
+            - http://etcd.storage.svc:2379
+        template: configmap.yaml
+
+  - it: supports a private etcd repository when insecure image verification is explicit
+    set:
+      global.security.allowInsecureImages: true
+      etcd.image.repository: registry.example/etcd
+      etcd.image.digest: ""
+      etcd.image.tag: 3.6.4
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "etcd")].image
+          value: docker.io/registry.example/etcd:3.6.4
+        documentSelector:
+          path: $[?(@.kind == "StatefulSet")]
