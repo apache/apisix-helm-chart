@@ -169,9 +169,12 @@ The same for container level, you need to set:
 | config.provider.type | string | `"apisix"` |  |
 | config.secureMetrics | bool | `false` |  |
 | crds.gatewayAPI.enabled | bool | `true` | Enable or disable installing the Gateway API standard channel CRDs |
-| deployment.adcContainer | object | `{"config":{"logLevel":"info"},"image":{"repository":"ghcr.io/api7/adc","tag":"0.33.1"},"livenessProbe":{"initialDelaySeconds":10,"periodSeconds":10,"timeoutSeconds":10},"readinessProbe":{"initialDelaySeconds":5,"periodSeconds":5,"timeoutSeconds":10}}` | Set adc sidecar container configuration |
+| deployment.adcContainer | object | `{"config":{"logLevel":"info"},"extraVolumeMounts":[],"image":{"repository":"ghcr.io/api7/adc","tag":"0.33.1"},"livenessProbe":{"initialDelaySeconds":10,"periodSeconds":10,"timeoutSeconds":10},"readinessProbe":{"initialDelaySeconds":5,"periodSeconds":5,"timeoutSeconds":10}}` | Set adc sidecar container configuration |
+| deployment.adcContainer.extraVolumeMounts | list | `[]` | Additional volume mounts for the adc sidecar container |
 | deployment.affinity | object | `{}` |  |
 | deployment.annotations | object | `{}` | Add annotations to Apache APISIX ingress controller resource |
+| deployment.extraVolumeMounts | list | `[]` | Additional volume mounts for the manager container |
+| deployment.extraVolumes | list | `[]` | Additional volumes for the ingress controller pod |
 | deployment.image.pullPolicy | string | `"IfNotPresent"` |  |
 | deployment.image.repository | string | `"apache/apisix-ingress-controller"` |  |
 | deployment.image.tag | string | `"2.3.0"` |  |

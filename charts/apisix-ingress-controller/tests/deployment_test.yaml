@@ -59,3 +59,31 @@ tests:
           content:
             name: webhook-certs
           any: true
+  - it: adds extra volumes and volume mounts
+    template: deployment.yaml
+    set:
+      deployment.extraVolumes:
+        - name: tmp
+          emptyDir: {}
+      deployment.extraVolumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      deployment.adcContainer.extraVolumeMounts:
+        - name: tmp
+          mountPath: /tmp
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: tmp
+            emptyDir: {}
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: tmp
+            mountPath: /tmp
+      - contains:
+          path: spec.template.spec.containers[1].volumeMounts
+          content:
+            name: tmp
+            mountPath: /tmp
