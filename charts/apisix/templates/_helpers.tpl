@@ -191,17 +191,17 @@ prometheus:
 {{- merge .Values.apisix.pluginAttrs (include "apisix.basePluginAttrs" . | fromYaml) | toYaml -}}
 {{- end -}}
 
-{{/* Keep the legacy hostname for existing releases and resolve the dependency's
-     actual Service name for composed planes. */}}
+{{/*
+Return the address of the bundled etcd Service. The name comes from the etcd
+chart's own helpers, so composed planes, nameOverride, fullnameOverride,
+namespaceOverride and release names that already contain "etcd" resolve to the
+Service it creates. Default releases keep the <release>-etcd hostname.
+*/}}
 {{- define "apisix.etcd.serviceHost" -}}
-{{- if .Values.etcd.fullnameOverride -}}
-{{- .Values.etcd.fullnameOverride -}}
+{{- if and .Values.etcd.fullnameOverride (not .Values.etcd.namespaceOverride) -}}
+{{- include "common.names.fullname" .Subcharts.etcd -}}
 {{- else -}}
-{{- $serviceName := printf "%s-etcd" .Release.Name -}}
-{{- if .componentName -}}
-{{- $serviceName = include "common.names.fullname" .Subcharts.etcd -}}
-{{- end -}}
-{{- printf "%s.%s.svc.%s" $serviceName .Release.Namespace .Values.etcd.clusterDomain -}}
+{{- printf "%s.%s.svc.%s" (include "common.names.fullname" .Subcharts.etcd) (include "common.names.namespace" .Subcharts.etcd) .Values.etcd.clusterDomain -}}
 {{- end -}}
 {{- end -}}
 
@@ -296,7 +296,7 @@ its NetworkPolicy cannot handle.
 {{- end -}}
 {{- $label := printf "%s-client" (include "common.names.fullname" .Subcharts.etcd) -}}
 {{- if gt (len $label) 63 -}}
-{{- fail (printf "The NetworkPolicy of the bundled etcd admits pods labelled %s, but a label key has at most 63 characters. For a new release, use a shorter release name or etcd.fullnameOverride (APISIX does not find etcd under an etcd.nameOverride); otherwise set etcd.networkPolicy.allowExternal: true" $label) -}}
+{{- fail (printf "The NetworkPolicy of the bundled etcd admits pods labelled %s, but a label key has at most 63 characters. For a new release, use a shorter release name, etcd.nameOverride or etcd.fullnameOverride; otherwise set etcd.networkPolicy.allowExternal: true" $label) -}}
 {{- end -}}
 {{- if and $etcd.metrics.enabled (not $etcd.metrics.useSeparateEndpoint) -}}
 {{- fail "etcd.metrics.enabled serves the metrics on the etcd client port, and the etcd chart then opens that port to every pod. Set etcd.metrics.useSeparateEndpoint: true to serve them on a port of their own, or etcd.networkPolicy.allowExternal: true" -}}
