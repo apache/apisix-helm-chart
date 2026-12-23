@@ -899,6 +899,10 @@ apisix:
               path: "mount-path"
 
   status:
+    # -- Enable the APISIX status endpoint used by Kubernetes probes. Null enables new probes for generated config when the listener is safe, and otherwise preserves legacy readiness.
+    enabled: null
+    # -- Probe overrides; null disables an individual probe. Requires a matching listener in fullCustomConfig.
+    probes: {}
     # -- The IP address on which the status endpoint (`/status`, `/status/ready`) listens
     ip: "0.0.0.0"
     # -- The port on which the status endpoint listens
