@@ -1,0 +1,110 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: Bundled etcd network policy ownership
+templates:
+  - networkpolicy-etcd.yaml
+  - deployment.yaml
+  - configmap.yaml
+  - charts/etcd/templates/statefulset.yaml
+  - charts/etcd/templates/networkpolicy.yaml
+release:
+  name: demo
+  namespace: gateway
+set:
+  etcd.auth.token.enabled: false
+tests:
+  - it: retains the built-in policy with no replacement configured
+    asserts: &defaultPolicy
+      - hasDocuments:
+          count: 0
+        template: networkpolicy-etcd.yaml
+      - hasDocuments:
+          count: 1
+        template: charts/etcd/templates/networkpolicy.yaml
+  - it: retains the built-in policy when the old values lack the entire replacement map
+    set:
+      etcdNetworkPolicy: null
+    asserts: *defaultPolicy
+  - it: refuses overlapping ownership with the built-in policy
+    set:
+      etcdNetworkPolicy.egress.enabled: true
+    template: networkpolicy-etcd.yaml
+    asserts:
+      - failedTemplate:
+          errorPattern: 'exactly one owner'
+  - it: targets the etcd Pod labels after applying podLabels and commonLabels and excludes APISIX
+    set:
+      etcd.fullnameOverride: custom-etcd
+      etcd.podLabels:
+        app.kubernetes.io/name: etcd-workload
+      etcd.commonLabels:
+        app.kubernetes.io/instance: etcd-installation
+        team: database
+      etcd.networkPolicy.enabled: false
+      etcdNetworkPolicy.ingress.enabled: true
+      etcdNetworkPolicy.ingress.rules: &rules
+        - from:
+            - podSelector:
+                matchLabels:
+                  custom-etcd-client: 'true'
+          ports: [{port: 2379, protocol: TCP}]
+    asserts:
+      - equal:
+          path: spec.podSelector.matchLabels
+          value: &selector
+            app.kubernetes.io/name: etcd-workload
+            app.kubernetes.io/instance: etcd-installation
+            app.kubernetes.io/component: etcd
+        template: networkpolicy-etcd.yaml
+      - isSubset:
+          path: spec.template.metadata.labels
+          content: *selector
+        template: charts/etcd/templates/statefulset.yaml
+      - notEqual:
+          path: spec.template.metadata.labels["app.kubernetes.io/name"]
+          value: etcd-workload
+        template: deployment.yaml
+      - equal:
+          path: spec.ingress
+          value: *rules
+        template: networkpolicy-etcd.yaml
+      - equal:
+          path: spec.policyTypes
+          value: [Ingress]
+        template: networkpolicy-etcd.yaml
+      - hasDocuments:
+          count: 0
+        template: charts/etcd/templates/networkpolicy.yaml
+  - it: supports egress-only isolation
+    set:
+      etcd.networkPolicy.enabled: false
+      etcdNetworkPolicy.egress.enabled: true
+    template: networkpolicy-etcd.yaml
+    asserts:
+      - equal:
+          path: spec.policyTypes
+          value: [Egress]
+      - equal:
+          path: spec.egress
+          value: []
+      - notExists:
+          path: spec.ingress
+  - it: skips the replacement for external etcd
+    set:
+      etcd.enabled: false
+      etcdNetworkPolicy.ingress.enabled: true
+    template: networkpolicy-etcd.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: preserves the release name in a long policy name
+    release:
+      name: production-gateway-edge-asia-east-private-region-one
+    set:
+      etcd.networkPolicy.enabled: false
+      etcdNetworkPolicy.ingress.enabled: true
+    template: networkpolicy-etcd.yaml
+    asserts:
+      - equal:
+          path: metadata.name
+          value: production-gateway-edge-asia-east-private-b206ad2a-etcd-policy

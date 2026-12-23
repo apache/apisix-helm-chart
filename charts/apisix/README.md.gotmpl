@@ -134,6 +134,28 @@ Recommended migration sequence:
 
 The bundled ingress integration derives the Admin Service and `publishService` from the current release. A control-plane-only composition does not publish a gateway Service, while a data plane publishes its gateway Service automatically.
 
+## etcd network isolation
+
+## Bundled etcd network isolation
+
+The etcd dependency already manages ingress and egress through `etcd.networkPolicy`.
+The optional replacement, `etcdNetworkPolicy`, is disabled by default, including
+when upgrading with older values. To switch owners, set
+`etcd.networkPolicy.enabled: false` and enable the replacement directions and
+rules in the same upgrade. Kubernetes combines allow rules across policies. Helm
+rejects configurations enabling both owners because the dependency covers both
+directions.
+
+Each enabled direction takes complete NetworkPolicy rules. An empty list denies
+that direction and `[{}]` allows every connection in that direction. With the
+built-in policy disabled, any direction omitted from the replacement is left to
+other policies in the namespace. To preserve isolation in both directions, enable
+both and configure their rules before switching. Include APISIX clients and the
+etcd pre-upgrade, backup and defragmentation Jobs in the ingress rules. Allow etcd
+peer traffic in both directions and DNS in egress when required by the deployment.
+Test peer and client connectivity with the cluster's CNI before rolling out the
+replacement. External etcd is outside the scope of these rules.
+
 ## Prerequisites
 
 * Kubernetes v1.14+
