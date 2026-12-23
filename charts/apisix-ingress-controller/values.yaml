@@ -76,7 +76,7 @@ deployment:
   image:
     repository: apache/apisix-ingress-controller
     pullPolicy: IfNotPresent
-    tag: "2.2.0"
+    tag: "2.3.0"
   # -- Set pod resource requests & limits
   resources: {}
 
@@ -114,6 +114,10 @@ config:
   execADCTimeout: "15s"
   disableGatewayAPI: false
   listenerPortMatchMode: "auto"
+  # -- Label selectors of the namespaces whose Ingress and apisix.apache.org/v2 resources the controller handles.
+  # A namespace is selected when its labels match all entries; an empty list selects all namespaces.
+  # Gateway API resources are not filtered. e.g. `["team=a", "env=prod"]`
+  namespaceSelector: []
   provider:
     type: "apisix"
     syncPeriod: "1m"
