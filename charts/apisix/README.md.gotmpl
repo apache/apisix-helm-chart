@@ -481,6 +481,17 @@ pod; the chart refuses to render that combination unless `etcd.networkPolicy.all
 true. It also refuses to render when the release name, `etcd.nameOverride` or `etcd.fullnameOverride` is
 so long that the client label has more than the 63 characters that Kubernetes allows.
 
+## APISIX ServiceAccount ownership
+
+When `serviceAccount.create=true`, APISIX creates its own account. If its generated
+name would equal the bundled controller's account (`<release>`), it uses
+`<release>-gateway` instead. The controller keeps its own account and RBAC.
+With `serviceAccount.create=true`, rendering fails if the explicit name collides.
+Use a distinct name for separate credentials or set `serviceAccount.create=false`
+and explicitly name an existing account when you intend to reuse it.
+Enabling the controller can therefore change the generated APISIX account name
+and roll its Pods; configure a stable, distinct name when that matters.
+
 ## Configure the wait-etcd init container
 
 When `etcd.enabled` is true, `initContainer.resources` and
