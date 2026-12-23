@@ -20,7 +20,7 @@
 {{- $root := .rootContext | default . -}}
 {{- $fullName := include "apisix.fullname" $root -}}
 {{- $svcPort := .Values.ingress.servicePort | default .Values.service.http.servicePort -}}
-{{- $serviceName := include "apisix.service.gatewayName" . -}}
+{{- $gatewayService := include "apisix.ingress.gatewayServiceName" . -}}
 {{- if and .Values.ingress.className (not (semverCompare ">=1.18-0" .Capabilities.KubeVersion.GitVersion)) }}
   {{- if not (hasKey .Values.ingress.annotations "kubernetes.io/ingress.class") }}
   {{- $_ := set .Values.ingress.annotations "kubernetes.io/ingress.class" .Values.ingress.className}}
@@ -67,12 +67,12 @@ spec:
             pathType: ImplementationSpecific
             backend:
               service:
-                name: {{ $serviceName | quote }}
+                name: {{ $gatewayService | quote }}
                 port:
                   number:  {{ $svcPort }}
             {{- else }}
             backend:
-              serviceName: {{ $serviceName | quote }}
+              serviceName: {{ $gatewayService | quote }}
               servicePort: {{ $svcPort }}
             {{- end }}
           {{- end }}

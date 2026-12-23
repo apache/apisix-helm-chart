@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: Publish the release's gateway Service
+templates:
+  - ingress-controller-gatewayproxy.yaml
+  - ingress.yaml
+  - service-gateway.yaml
+release:
+  name: prod
+  namespace: gateway
+set:
+  etcd.auth.token.enabled: false
+  ingress-controller.enabled: true
+tests:
+  - it: keeps the Service, Ingress backend and GatewayProxy aligned with the default
+    set:
+      ingress.enabled: true
+      ingress.hosts[0].paths: [/]
+    asserts:
+      - equal:
+          path: metadata.name
+          value: prod-apisix-gateway
+        template: service-gateway.yaml
+      - equal:
+          path: spec.publishService
+          value: gateway/prod-apisix-gateway
+        template: ingress-controller-gatewayproxy.yaml
+      - equal:
+          path: spec.rules[0].http.paths[0].backend.service.name
+          value: prod-apisix-gateway
+        template: ingress.yaml
+  - it: keeps the Service, Ingress backend and GatewayProxy aligned with the name override
+    set:
+      nameOverride: edge
+      ingress.enabled: true
+      ingress.hosts[0].paths: [/]
+    asserts:
+      - equal:
+          path: metadata.name
+          value: prod-edge-gateway
+        template: service-gateway.yaml
+      - equal:
+          path: spec.publishService
+          value: gateway/prod-edge-gateway
+        template: ingress-controller-gatewayproxy.yaml
+      - equal:
+          path: spec.rules[0].http.paths[0].backend.service.name
+          value: prod-edge-gateway
+        template: ingress.yaml
+  - it: keeps the Service, Ingress backend and GatewayProxy aligned with the fullname override
+    set:
+      fullnameOverride: custom
+      ingress.enabled: true
+      ingress.hosts[0].paths: [/]
+    asserts:
+      - equal:
+          path: metadata.name
+          value: custom-gateway
+        template: service-gateway.yaml
+      - equal:
+          path: spec.publishService
+          value: gateway/custom-gateway
+        template: ingress-controller-gatewayproxy.yaml
+      - equal:
+          path: spec.rules[0].http.paths[0].backend.service.name
+          value: custom-gateway
+        template: ingress.yaml
+  - it: preserves an explicitly selected Service even with auto publication disabled
+    set:
+      ingress-controller.gatewayProxy.publishServiceAuto: false
+      ingress-controller.gatewayProxy.publishService: other/external
+    asserts:
+      - equal:
+          path: spec.publishService
+          value: other/external
+        template: ingress-controller-gatewayproxy.yaml
+  - it: uses static addresses without adding a Service reference
+    set:
+      ingress-controller.gatewayProxy.statusAddress: [192.0.2.1]
+    asserts:
+      - notExists:
+          path: spec.publishService
+        template: ingress-controller-gatewayproxy.yaml
+  - it: omits the Service reference when automatic publication is disabled
+    set:
+      ingress-controller.gatewayProxy.publishServiceAuto: false
+    asserts:
+      - notExists:
+          path: spec.publishService
+        template: ingress-controller-gatewayproxy.yaml

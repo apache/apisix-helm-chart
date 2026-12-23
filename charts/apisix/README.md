@@ -481,6 +481,17 @@ pod; the chart refuses to render that combination unless `etcd.networkPolicy.all
 true. It also refuses to render when the release name, `etcd.nameOverride` or `etcd.fullnameOverride` is
 so long that the client label has more than the 63 characters that Kubernetes allows.
 
+## GatewayProxy published address
+
+The bundled controller's release-local GatewayProxy defaults `publishService`
+to this release's Gateway Service (`<namespace>/<gateway-service-name>`).
+The Service and reference share the same name helper, including name overrides.
+Set `ingress-controller.gatewayProxy.publishService` for an explicitly managed
+Service, or `ingress-controller.gatewayProxy.statusAddress` for static addresses.
+Static addresses suppress automatic publishService selection. Set
+`ingress-controller.gatewayProxy.publishServiceAuto: false` to retain the previous
+behavior with no published address.
+
 ## Configure the wait-etcd init container
 
 When `etcd.enabled` is true, `initContainer.resources` and
@@ -968,10 +979,11 @@ keyring.
 | image.repository | string | `"apache/apisix"` | Apache APISIX image repository |
 | image.tag | string | `"3.21.0-ubuntu"` | Apache APISIX image tag Overrides the image tag whose default is the chart appVersion. |
 | ingress | object | `{"annotations":{},"enabled":false,"hosts":[{"host":"apisix.local","paths":[]}],"servicePort":null,"tls":[]}` | Using ingress access Apache APISIX service |
-| ingress-controller | object | `{"enabled":false,"gatewayProxy":{"name":"{{ .Release.Name }}-config","provider":{"controlPlane":{"auth":{"adminKey":{"value":""}}}}},"webhook":{"enabled":false}}` | Ingress controller configuration |
+| ingress-controller | object | `{"enabled":false,"gatewayProxy":{"name":"{{ .Release.Name }}-config","provider":{"controlPlane":{"auth":{"adminKey":{"value":""}}}},"publishServiceAuto":true},"webhook":{"enabled":false}}` | Ingress controller configuration |
 | ingress-controller.enabled | bool | `false` | Enable the apisix-ingress-controller sub-chart |
 | ingress-controller.gatewayProxy.name | string | `"{{ .Release.Name }}-config"` | Name of the GatewayProxy for the bundled controller. The apisix chart creates it, with this release's Admin API Service and admin key, and the controller's IngressClass references it. Set `ingress-controller.gatewayProxy.createDefault: true` only if you want the controller chart to create its own GatewayProxy instead; its admin key must then match `apisix.admin.credentials`. Set it to `""` to leave the IngressClass without a GatewayProxy. It is rendered once with `tpl` in the controller chart's context; both charts reuse that name. |
 | ingress-controller.gatewayProxy.provider.controlPlane.auth.adminKey.value | string | `""` | Admin key of the GatewayProxy that the controller chart creates when `createDefault` is true. There is no default; the GatewayProxy that the apisix chart creates gets this release's key automatically. |
+| ingress-controller.gatewayProxy.publishServiceAuto | bool | `true` | Automatically publish this release's Gateway Service when no explicit publishService or statusAddress is set. |
 | ingress.annotations | object | `{}` | Ingress annotations |
 | ingress.enabled | bool | `false` | Enable an Ingress resource in front of the APISIX service |
 | ingress.hosts | list | `[{"host":"apisix.local","paths":[]}]` | Ingress host and path rules |
