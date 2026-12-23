@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: APISIX render contracts
+release:
+  name: apisix
+  namespace: gateway
+tests:
+  - it: keeps the Deployment selector aligned with its Pod labels
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            app.kubernetes.io/name: apisix
+            app.kubernetes.io/instance: apisix
+      - equal:
+          path: spec.template.metadata.labels["app.kubernetes.io/name"]
+          value: apisix
+      - equal:
+          path: spec.template.metadata.labels["app.kubernetes.io/instance"]
+          value: apisix
+
+  - it: keeps the traditional status listener aligned with the configured port
+    set:
+      apisix.deployment.mode: traditional
+      apisix.deployment.role_traditional.config_provider: yaml
+      apisix.status.port: 7199
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[?(@.name == "apisix")].ports
+          content:
+            name: status
+            containerPort: 7199
+            protocol: TCP
+          any: true
+        template: deployment.yaml
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: apisix.status.port
+          value: 7199
+        template: configmap.yaml
+
+  - it: routes the standalone gateway Service to the configured container port
+    set:
+      apisix.deployment.mode: standalone
+      service.http.containerPort: 9088
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "apisix")].ports[?(@.name == "http")].containerPort
+          value: 9088
+        template: deployment.yaml
+      - equal:
+          path: spec.ports[?(@.name == "apisix-gateway")].targetPort
+          value: 9088
+        template: service-gateway.yaml
+
+  - it: keeps the HPA target attached to the release Deployment
+    template: hpa.yaml
+    set:
+      autoscaling.enabled: true
+    asserts:
+      - equal:
+          path: spec.scaleTargetRef.apiVersion
+          value: apps/v1
+      - equal:
+          path: spec.scaleTargetRef.kind
+          value: Deployment
+      - equal:
+          path: spec.scaleTargetRef.name
+          value: apisix
