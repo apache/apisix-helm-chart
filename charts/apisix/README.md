@@ -134,6 +134,28 @@ Recommended migration sequence:
 
 The bundled ingress integration derives the Admin Service and `publishService` from the current release. A control-plane-only composition does not publish a gateway Service, while a data plane publishes its gateway Service automatically.
 
+## Independent etcd CA trust
+
+## Use an etcd CA without enabling gateway HTTPS
+
+For server-authenticated etcd TLS, set `etcd.auth.tls.enabled=true`, `caSecret`
+and `caFilename`, and use HTTPS for external endpoints. Gateway HTTPS can stay
+disabled. Client certificates are configured separately for mTLS.
+
+APISIX uses a shared trust bundle for etcd and other outbound TLS connections.
+The chart adds the etcd CA to the existing APISIX CA when
+`apisix.ssl.existingCASecret` is active. Otherwise it retains the image's system
+roots by default. `etcd.auth.tls.includeSystemCA` explicitly controls whether to
+include the system roots, and `systemCAPath` selects their location in custom
+images. For `apisix.fullCustomConfig`, set `apisix.ssl.ssl_trusted_certificate`
+to `/var/run/apisix-etcd-ca/bundle.pem` in the supplied configuration.
+
+The entrypoint builds the bundle on a writable `emptyDir` at Pod startup. After
+updating the CA Secret, restart the APISIX workload to rebuild the bundle. For a
+CA rollover, put both CAs in the Secret and roll the Pods before rotating the
+etcd server certificate. Remove the old CA and roll the Pods again after all
+servers use the new certificate.
+
 ## Prerequisites
 
 * Kubernetes v1.14+
@@ -529,16 +551,13 @@ certificates are optional: leave `existingSecret`, `certFilename` and
 For example, to connect to an IP endpoint using a CA stored in a Secret:
 
 ```yaml
-apisix:
-  ssl:
-    enabled: true
-    existingCASecret: etcd-ca
-    certCAFilename: ca.crt
 etcd:
   enabled: false
   auth:
     tls:
       enabled: true
+      caSecret: etcd-ca
+      caFilename: ca.crt
       existingSecret: ""
       certFilename: ""
       certKeyFilename: ""
@@ -564,7 +583,7 @@ For mTLS, keep `etcd.auth.tls.enabled: true` and set `existingSecret`,
 `certFilename` and `certKeyFilename` under `etcd.auth.tls`. The certificate and key
 must be configured together. When TLS is enabled, a non-empty `existingSecret`
 is mounted at `/etcd-ssl`, including when certificate paths are supplied through
-`apisix.fullCustomConfig`. The CA Secret above is configured separately.
+`apisix.fullCustomConfig`. The CA Secret above is configured separately from optional client certificates.
 
 With `etcd.auth.tls.enabled: false`, the APISIX etcd TLS settings and
 client-certificate mount are omitted as before. This flag does not rewrite
@@ -920,17 +939,21 @@ keyring.
 | control.service.port | int | `9090` | which port to use for Apache APISIX Control API |
 | control.service.servicePort | int | `9090` | Service port to use for Apache APISIX Control API |
 | control.service.type | string | `"ClusterIP"` | Control service type |
-| etcd | object | `{"auth":{"rbac":{"create":false,"existingSecret":"","existingSecretPasswordKey":"","rootPassword":""},"tls":{"certFilename":"","certKeyFilename":"","enabled":false,"existingSecret":"","sni":"","verify":true}},"autoCompactionMode":"periodic","autoCompactionRetention":"1h","containerSecurityContext":{"enabled":false},"defrag":{"cronjob":{"podLabels":{"{{ include \"apisix.etcd.clientLabel\" . }}":"true"}}},"disasterRecovery":{"cronjob":{"podLabels":{"{{ include \"apisix.etcd.clientLabel\" . }}":"true"}}},"enabled":true,"image":{"registry":"docker.io","repository":"bitnamilegacy/etcd","tag":"latest"},"networkPolicy":{"allowExternal":false},"preUpgradeJob":{"podLabels":{"{{ include \"apisix.etcd.clientLabel\" . }}":"true"}},"prefix":"/apisix","replicaCount":3,"service":{"port":2379},"startupRetry":2,"timeout":30,"watchTimeout":50}` | etcd configuration use the FQDN address or the IP of the etcd |
-| etcd.auth | object | `{"rbac":{"create":false,"existingSecret":"","existingSecretPasswordKey":"","rootPassword":""},"tls":{"certFilename":"","certKeyFilename":"","enabled":false,"existingSecret":"","sni":"","verify":true}}` | if etcd.enabled is true, set more values of bitnamilegacy/etcd helm chart |
+| etcd | object | `{"auth":{"rbac":{"create":false,"existingSecret":"","existingSecretPasswordKey":"","rootPassword":""},"tls":{"caFilename":"ca.crt","caSecret":"","certFilename":"","certKeyFilename":"","enabled":false,"existingSecret":"","includeSystemCA":null,"sni":"","systemCAPath":"/etc/ssl/certs/ca-certificates.crt","verify":true}},"autoCompactionMode":"periodic","autoCompactionRetention":"1h","containerSecurityContext":{"enabled":false},"defrag":{"cronjob":{"podLabels":{"{{ include \"apisix.etcd.clientLabel\" . }}":"true"}}},"disasterRecovery":{"cronjob":{"podLabels":{"{{ include \"apisix.etcd.clientLabel\" . }}":"true"}}},"enabled":true,"image":{"registry":"docker.io","repository":"bitnamilegacy/etcd","tag":"latest"},"networkPolicy":{"allowExternal":false},"preUpgradeJob":{"podLabels":{"{{ include \"apisix.etcd.clientLabel\" . }}":"true"}},"prefix":"/apisix","replicaCount":3,"service":{"port":2379},"startupRetry":2,"timeout":30,"watchTimeout":50}` | etcd configuration use the FQDN address or the IP of the etcd |
+| etcd.auth | object | `{"rbac":{"create":false,"existingSecret":"","existingSecretPasswordKey":"","rootPassword":""},"tls":{"caFilename":"ca.crt","caSecret":"","certFilename":"","certKeyFilename":"","enabled":false,"existingSecret":"","includeSystemCA":null,"sni":"","systemCAPath":"/etc/ssl/certs/ca-certificates.crt","verify":true}}` | if etcd.enabled is true, set more values of bitnamilegacy/etcd helm chart |
 | etcd.auth.rbac.create | bool | `false` | Require clients to authenticate to etcd. APISIX connects as root with the password from `rootPassword` or `existingSecret`; when both are empty, a password is generated into the Secret `<etcd fullname>`. For an existing release, read "Access to the bundled etcd" in the README first |
 | etcd.auth.rbac.existingSecret | string | `""` | Name of an existing Secret with the root password, used instead of rootPassword. Requires etcd.auth.rbac.create to be true |
 | etcd.auth.rbac.existingSecretPasswordKey | string | `""` | Key of existingSecret that holds the root password. The default is etcd-root-password |
 | etcd.auth.rbac.rootPassword | string | `""` | Root password for etcd. Requires etcd.auth.rbac.create to be true |
+| etcd.auth.tls.caFilename | string | `"ca.crt"` | PEM certificate key in caSecret. |
+| etcd.auth.tls.caSecret | string | `""` | Secret containing the etcd server CA, independent of apisix.ssl. |
 | etcd.auth.tls.certFilename | string | `""` | Client certificate filename in existingSecret. Set together with certKeyFilename for mTLS; leave both empty for server-only TLS. |
 | etcd.auth.tls.certKeyFilename | string | `""` | Client private key filename in existingSecret. Required when certFilename is set. |
 | etcd.auth.tls.enabled | bool | `false` | Enable TLS settings for the APISIX etcd connection. For external etcd, also use https:// endpoints in externalEtcd.host. Client certificates are optional. |
 | etcd.auth.tls.existingSecret | string | `""` | Secret containing the optional etcd client certificate and key. Mounted when TLS is enabled and the name is non-empty, including with fullCustomConfig. Required when certFilename and certKeyFilename are set. |
+| etcd.auth.tls.includeSystemCA | string | `nil` | Include the image system trust store in the generated bundle. By default, include it only when no existing APISIX CA Secret is active. |
 | etcd.auth.tls.sni | string | `""` | TLS server name used when etcd.auth.tls.enabled is true. Omitted when empty so the endpoint hostname is used. For IP endpoints, set a DNS name covered by every endpoint certificate, since IP SANs are not matched. |
+| etcd.auth.tls.systemCAPath | string | `"/etc/ssl/certs/ca-certificates.crt"` | System trust store path in the APISIX image. |
 | etcd.auth.tls.verify | bool | `true` | Whether to verify the etcd endpoint certificate when etcd.auth.tls.enabled is true. |
 | etcd.autoCompactionMode | string | `"periodic"` | Auto compaction mode (periodic or revision), only used when etcd.enabled is true |
 | etcd.autoCompactionRetention | string | `"1h"` | Auto compaction retention for mvcc key value store, only used when etcd.enabled is true |
