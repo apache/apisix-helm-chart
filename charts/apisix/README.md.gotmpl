@@ -252,6 +252,43 @@ release history, use `apisix.admin.credentials.secretName`.
 
 ## Upgrading
 
+### The APISIX pods' own ServiceAccount
+
+`serviceAccount.create` now defaults to `true`. The chart creates a ServiceAccount for the APISIX
+pods and the pods move to it from the namespace's `default` account; the upgrade restarts them
+once. The new account has no permissions unless `rbac.create` is `true`, which grants `get`,
+`list` and `watch` on `endpoints` for Kubernetes service discovery, as before. To see its name,
+run `helm template <release> apisix/apisix --version <new version> --namespace <namespace> --values <values file> --show-only templates/serviceaccount.yaml`.
+
+Before you upgrade, check two cases:
+
+* If you set `serviceAccount.name` and left `serviceAccount.create` unset, your pods use an
+  account you created yourself. The chart would now try to create an account with that name, and
+  `helm upgrade` fails because the existing one doesn't belong to the release. Set
+  `serviceAccount.create: false` to keep using it.
+* If you gave the namespace's `default` account anything by hand, the APISIX pods lose it after
+  the upgrade:
+  * Image pull secrets on the `default` account: set `global.imagePullSecrets` instead.
+  * Annotations, for example for cloud workload identity: set `serviceAccount.annotations`.
+  * RBAC bindings, for example for Kubernetes service discovery. List them with:
+
+    ```sh
+    kubectl get rolebindings,clusterrolebindings --all-namespaces -o json \
+      | jq -r --arg ns <namespace> '.items[]
+          | select(any(.subjects[]?; .kind == "ServiceAccount" and .name == "default" and .namespace == $ns))
+          | "\(.kind) \(.metadata.namespace // "-") \(.metadata.name) -> \(.roleRef.kind)/\(.roleRef.name)"'
+    ```
+
+    Then set `rbac.create: true` if service discovery is all you need, or bind your Role or
+    ClusterRole to the new account. A binding can name the account before it exists, so create
+    it before you upgrade, for example
+    `kubectl create rolebinding <release>-apisix-endpoints --namespace <namespace> --role <role> --serviceaccount <namespace>:<account>`
+    (or `--clusterrole`, or a ClusterRoleBinding for permissions outside the namespace).
+  * Other grants to `system:serviceaccount:<namespace>:default`, such as an OpenShift security
+    context constraint: grant them to the new account.
+
+  Or keep the previous behaviour with `serviceAccount.create: false`: the pods stay on `default`.
+
 ### To 3.1.0
 
 This chart upgrades the default gateway to Apache APISIX 3.21.0.

@@ -202,7 +202,7 @@ fullnameOverride: ""
 
 serviceAccount:
   # -- Whether a ServiceAccount should be created for the APISIX pods
-  create: false
+  create: true
   # -- Annotations to add to the ServiceAccount
   annotations: {}
   # -- Name of the ServiceAccount to use. If not set and create is true, a name is generated from the chart fullname
@@ -806,8 +806,8 @@ apisix:
       # ```
       #
       # The prerequisites for the above minimal Kubernetes example:
-      #  1. [Optional] Set `.serviceAccount.create` to `true` to create a dedicated ServiceAccount.
-      #     It is recommended to do so, otherwise the default ServiceAccount "default" will be used.
+      #  1. [Optional] Keep `.serviceAccount.create` at its default, `true`, so the pods use a dedicated
+      #     ServiceAccount; with `false` they use the namespace's ServiceAccount "default".
       #  2. [Required] Set `.rbac.create` to `true` to create and bind the necessary RBAC resources.
       #     This grants the ServiceAccount in use to List-Watch Kubernetes Endpoints resources.
       #  3. [Required] Include the following environment variables in `.nginx.envs` to pass them into
