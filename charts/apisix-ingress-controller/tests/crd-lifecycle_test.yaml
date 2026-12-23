@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: APISIX Ingress Controller CRD lifecycle
+release:
+  name: controller
+  namespace: ingress-apisix
+tests:
+  - it: renders no Gateway API resources when the platform owns them
+    set:
+      crds.gatewayAPI.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: gateway-api-crds.yaml
+
+  - it: renders Gateway API resources only when explicitly enabled
+    set:
+      crds.gatewayAPI.enabled: true
+    asserts:
+      - containsDocument:
+          apiVersion: apiextensions.k8s.io/v1
+          kind: CustomResourceDefinition
+          any: true
+        template: gateway-api-crds.yaml
+      - containsDocument:
+          apiVersion: admissionregistration.k8s.io/v1
+          kind: ValidatingAdmissionPolicy
+          any: true
+        template: gateway-api-crds.yaml
