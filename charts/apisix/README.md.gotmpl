@@ -252,7 +252,7 @@ release history, use `apisix.admin.credentials.secretName`.
 
 ## Upgrading
 
-### To 3.1.0
+### To 3.2.0
 
 This chart upgrades the default gateway to Apache APISIX 3.21.0.
 
