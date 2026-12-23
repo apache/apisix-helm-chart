@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: APISIX autoscaling metrics and behavior
+templates:
+  - hpa.yaml
+  - deployment.yaml
+  - configmap.yaml
+release:
+  name: edge
+set:
+  autoscaling.enabled: true
+  etcd.auth.token.enabled: false
+tests:
+  - it: keeps default utilization targets when admission supplies resource requests
+    asserts:
+      - equal:
+          path: spec.metrics
+          value:
+            - type: Resource
+              resource:
+                name: cpu
+                target: {type: Utilization, averageUtilization: 80}
+            - type: Resource
+              resource:
+                name: memory
+                target: {type: Utilization, averageUtilization: 80}
+        template: hpa.yaml
+      - equal:
+          path: spec.scaleTargetRef
+          value: {apiVersion: apps/v1, kind: Deployment, name: edge-apisix}
+        template: hpa.yaml
+      - equal:
+          path: metadata.name
+          value: edge-apisix
+        template: deployment.yaml
+      - notExists:
+          path: spec.replicas
+        template: deployment.yaml
+  - it: replaces utilization metrics with explicit metrics and passes scaling behavior through
+    set:
+      autoscaling.metrics: &metrics
+        - type: Pods
+          pods:
+            metric: {name: requests_per_second}
+            target: {type: AverageValue, averageValue: '100'}
+      autoscaling.behavior: &behavior
+        scaleDown: {stabilizationWindowSeconds: 300}
+    template: hpa.yaml
+    asserts:
+      - equal:
+          path: spec.metrics
+          value: *metrics
+      - equal:
+          path: spec.behavior
+          value: *behavior
+  - it: preserves the legacy metrics format with older values and the older HPA API
+    set:
+      autoscaling.version: v2beta1
+      autoscaling.metrics: null
+      autoscaling.behavior: null
+    template: hpa.yaml
+    asserts:
+      - equal:
+          path: spec.metrics[0].resource.targetAverageUtilization
+          value: 80
+      - notExists:
+          path: spec.behavior
+  - it: rejects explicit scaling behavior on the older HPA API
+    set:
+      autoscaling.version: v2beta1
+      autoscaling.behavior: *behavior
+    template: hpa.yaml
+    asserts:
+      - failedTemplate:
+          errorPattern: 'autoscaling.behavior requires autoscaling.version=v2'
+  - it: preserves the existing DaemonSet behavior
+    set:
+      useDaemonSet: true
+    template: hpa.yaml
+    asserts:
+      - hasDocuments:
+          count: 0

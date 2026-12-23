@@ -134,6 +134,19 @@ Recommended migration sequence:
 
 The bundled ingress integration derives the Admin Service and `publishService` from the current release. A control-plane-only composition does not publish a gateway Service, while a data plane publishes its gateway Service automatically.
 
+## Autoscaling metrics and behavior
+
+`autoscaling.metrics` replaces the built-in utilization targets when supplied
+as a non-empty list. Provide metrics in the format used by the configured HPA
+API version. Custom metrics need a working metrics adapter.
+`autoscaling.behavior` configures stabilization and scaling policies with
+`autoscaling.version: v2`.
+
+For utilization metrics, the target Pods need resource requests. Set them in
+the chart or through your cluster's admission policy, for example a namespace
+LimitRange. The chart keeps the existing CPU and memory utilization targets
+when custom metrics are omitted.
+
 ## Prerequisites
 
 * Kubernetes v1.14+
@@ -901,8 +914,10 @@ keyring.
 | apisix.vault.token | string | `""` | The generated token from vault instance that can grant access to read data from the vault. |
 | apisix.wasm.enabled | bool | `false` | Enable Wasm Plugins. See [wasm plugin](https://apisix.apache.org/docs/apisix/next/wasm/) |
 | apisix.wasm.plugins | list | `[]` | List of Wasm plugins, each item with `name`, `priority` and `file` (path or URL of the wasm binary) |
+| autoscaling.behavior | object | `{}` | HPA v2 scaling behavior (stabilization and policies). |
 | autoscaling.enabled | bool | `false` | Enable HorizontalPodAutoscaler for APISIX (only when useDaemonSet is false) |
 | autoscaling.maxReplicas | int | `100` | Maximum number of APISIX replicas |
+| autoscaling.metrics | list | `[]` | Complete HPA metrics. Non-empty overrides utilization metrics below. |
 | autoscaling.minReplicas | int | `1` | Minimum number of APISIX replicas |
 | autoscaling.targetCPUUtilizationPercentage | int | `80` | Target average CPU utilization percentage that triggers scaling |
 | autoscaling.targetMemoryUtilizationPercentage | int | `80` | Target average memory utilization percentage that triggers scaling |
