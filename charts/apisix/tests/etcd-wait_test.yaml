@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: APISIX waits for bundled etcd
+templates:
+  - deployment.yaml
+  - configmap.yaml
+release:
+  name: demo
+  namespace: gateway
+set:
+  etcd.auth.token.enabled: false
+tests:
+  - it: retries the default Service with a two second connect timeout
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[0].command
+          value:
+            - sh
+            - -c
+            - 'until nc -z -w 2 demo-etcd.gateway.svc.cluster.local 2379; do echo waiting for etcd `date`; sleep 2; done;'
+        template: deployment.yaml
+  - it: retries the overridden Service and port with the same timeout
+    set:
+      etcd.fullnameOverride: custom-etcd
+      etcd.service.port: 12379
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[0].command
+          value:
+            - sh
+            - -c
+            - 'until nc -z -w 2 custom-etcd 12379; do echo waiting for etcd `date`; sleep 2; done;'
+        template: deployment.yaml
