@@ -172,10 +172,23 @@ spec:
             {{- if and .Values.apisix.ssl.enabled .Values.apisix.ssl.hostPort }}
               hostPort: {{ .Values.apisix.ssl.hostPort }}
             {{- end }}
+            {{- if and .Values.apisix.ssl.enabled .Values.apisix.ssl.enableHTTP3 }}
+            - name: http3
+              containerPort: {{ .Values.apisix.ssl.containerPort }}
+              protocol: UDP
+            {{- with .Values.apisix.ssl.hostPort }}
+              hostPort: {{ . }}
+            {{- end }}
+            {{- end }}
             {{- range .Values.apisix.ssl.additionalContainerPorts }}
             - name: tls-{{ .port | toString }}
               containerPort: {{ .port }}
               protocol: TCP
+            {{- if .enable_http3 }}
+            - name: http3-{{ .port | toString }}
+              containerPort: {{ .port }}
+              protocol: UDP
+            {{- end }}
             {{- end }}
             {{- if .Values.apisix.admin.enabled }}
             - name: admin
