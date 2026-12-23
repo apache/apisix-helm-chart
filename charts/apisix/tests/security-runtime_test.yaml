@@ -1,0 +1,154 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: APISIX runtime security compatibility
+release:
+  name: security
+  namespace: gateway
+tests:
+  - it: preserves the existing default security and volume behavior
+    set:
+      etcd.auth.token.enabled: false
+    asserts:
+      - notExists:
+          path: spec.securityContext
+        template: deployment.yaml
+      - notExists:
+          path: spec.template.spec.containers[0].securityContext
+        template: deployment.yaml
+      - notExists:
+          path: spec.template.spec.initContainers[0].securityContext
+        template: deployment.yaml
+      - notExists:
+          path: spec.template.spec.automountServiceAccountToken
+        template: deployment.yaml
+      - notMatchRegex:
+          path: spec.template.spec.volumes[*].name
+          pattern: ^runtime-
+        template: deployment.yaml
+
+  - it: enables the opt-in read-only profile with writable runtime volumes
+    values:
+      - ../examples/security-values.yaml
+    set:
+      etcd.enabled: false
+      serviceAccount.create: true
+      image.digest: auto
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext.runAsUser
+          value: 636
+        template: deployment.yaml
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+        template: deployment.yaml
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+        template: deployment.yaml
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: runtime-conf
+            emptyDir: {}
+          any: true
+        template: deployment.yaml
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: runtime-conf
+            mountPath: /usr/local/apisix/conf
+          any: true
+        template: deployment.yaml
+      - contains:
+          path: spec.template.spec.initContainers
+          content:
+            name: prepare-runtime
+          any: true
+        template: deployment.yaml
+      - equal:
+          path: spec.template.spec.initContainers[?(@.name == "prepare-runtime")].image
+          value: apache/apisix@sha256:398ded33cde36b60ca7f5dd58e8d8132b41afffaf7ac4bb72db8491fc316fe55
+        template: deployment.yaml
+
+  - it: tolerates an older release without runtime volume values
+    set:
+      runtimeVolumes: null
+      etcd.enabled: false
+    asserts:
+      - notMatchRegex:
+          path: spec.template.spec.volumes[*].name
+          pattern: ^runtime-
+        template: deployment.yaml
+
+  - it: preserves legacy explicit mounts without adding automatic runtime mounts
+    values:
+      - ../examples/security-values.yaml
+    set:
+      runtimeVolumes.enabled: false
+      extraVolumes:
+        - name: legacy-conf
+          emptyDir: {}
+        - name: legacy-logs
+          emptyDir: {}
+        - name: legacy-tmp
+          emptyDir: {}
+      extraVolumeMounts:
+        - name: legacy-conf
+          mountPath: /usr/local/apisix/conf
+        - name: legacy-logs
+          mountPath: /usr/local/apisix/logs
+        - name: legacy-tmp
+          mountPath: /tmp
+    asserts:
+      - notMatchRegex:
+          path: spec.template.spec.volumes[*].name
+          pattern: ^runtime-
+        template: deployment.yaml
+      - notContains:
+          path: spec.template.spec.initContainers
+          content:
+            name: prepare-runtime
+          any: true
+        template: deployment.yaml
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: legacy-conf
+            mountPath: /usr/local/apisix/conf
+          any: true
+        template: deployment.yaml
+
+  - it: omits automatic mounts for paths supplied by the legacy workaround
+    values:
+      - ../examples/security-values.yaml
+    set:
+      extraVolumes:
+        - name: legacy-conf
+          emptyDir: {}
+      extraVolumeMounts:
+        - name: legacy-conf
+          mountPath: /usr/local/apisix/conf/
+    asserts:
+      - notContains:
+          path: spec.template.spec.volumes
+          content:
+            name: runtime-conf
+          any: true
+        template: deployment.yaml
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: runtime-logs
+          any: true
+        template: deployment.yaml
+
+  - it: rejects a legacy volume that conflicts with an automatic name
+    values:
+      - ../examples/security-values.yaml
+    set:
+      extraVolumes:
+        - name: runtime-conf
+          emptyDir: {}
+    asserts:
+      - failedTemplate:
+          errorPattern: 'conflicts with an automatic runtime volume'
