@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+# Simulates values saved by a chart version before service.gateway existed.
+etcd:
+  auth:
+    token:
+      enabled: false
+service:
+  gateway: null
+apisix:
+  deployment:
+    mode: decoupled
+    role: control_plane

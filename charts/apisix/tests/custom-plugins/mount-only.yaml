@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0
+apisix:
+  customPlugins:
+    enabled: true
+    plugins:
+      - configMap:
+          name: plugin-files
+          mounts:
+            - key: handler.lua
+              path: /opt/custom/apisix/plugins/mounted-plugin.lua

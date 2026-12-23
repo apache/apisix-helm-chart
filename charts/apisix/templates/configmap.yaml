@@ -1,3 +1,4 @@
+{{- define "apisix.configmap" -}}
 #
 # Licensed to the Apache Software Foundation (ASF) under one or more
 # contributor license agreements.  See the NOTICE file distributed with
@@ -14,10 +15,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+{{- $root := .rootContext | default . -}}
 {{- $encryption := mergeOverwrite (dict "enableEncryptFields" true "secretKeys" (list "key1")) (.Values.apisix.dataEncryption | default dict) }}
-{{- include "apisix.dataEncryption.validate" . }}
-{{- include "apisix.admin.credentials.validate" . }}
-{{- include "apisix.ingressController.validate" . }}
+{{- include "apisix.dataEncryption.validate" $root }}
+{{- include "apisix.admin.credentials.validate" $root }}
+{{- include "apisix.ingressController.validate" $root }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -46,6 +48,10 @@ data:
     {{ $key }}:
       {{- include "apisix.tplvalues.render" (dict "value" $value "context" $) | nindent 6 }}
     {{- end }}
+    {{- /* Helm 4 needs a terminator to preserve a final custom block scalar's trailing newline. */}}
+    {{- if semverCompare ">=4.0.0-0" .Capabilities.HelmVersion.Version }}
+    # End of custom configuration.
+    {{- end }}
     {{- else }}
     apisix:    # universal configurations
       {{- if not (eq (include "apisix.deployment.role" $) "control_plane") }}
@@ -56,7 +62,7 @@ data:
         {{- end }}
       {{- end }}
       enable_heartbeat: true
-      enable_admin: {{ .Values.apisix.admin.enabled }}
+      enable_admin: {{ and .Values.apisix.admin.enabled (ne .componentRole "data_plane") }}
       enable_admin_cors: {{ .Values.apisix.admin.cors }}
       enable_debug: false
       {{- if or .Values.apisix.customPlugins.enabled .Values.apisix.luaModuleHook.enabled }}
@@ -80,6 +86,12 @@ data:
       enable_http2: {{ .Values.apisix.enableHTTP2 }}
       enable_server_tokens: {{ .Values.apisix.enableServerTokens }} # Whether the APISIX version number should be shown in Server header
       show_upstream_status_in_response_header: {{ .Values.apisix.showUpstreamStatusInResponseHeader }} # when true, all upstream statuses are written to `X-APISIX-Upstream-Status`; otherwise only 5xx codes
+      {{- if not (kindIs "invalid" .Values.apisix.disableUpstreamHealthcheck) }}
+      {{- if not (kindIs "bool" .Values.apisix.disableUpstreamHealthcheck) }}
+      {{- fail "apisix.disableUpstreamHealthcheck must be a boolean" }}
+      {{- end }}
+      disable_upstream_healthcheck: {{ .Values.apisix.disableUpstreamHealthcheck }}
+      {{- end }}
 
       {{- if or .Values.apisix.proxyProtocol.enableTcpPP .Values.apisix.proxyProtocol.enableTcpPPToUpstream .Values.apisix.proxyProtocol.listenHttpPort .Values.apisix.proxyProtocol.listenHttpsPort }}
       proxy_protocol:
@@ -138,7 +150,7 @@ data:
                                     # radixtree_host_uri: match route by host + uri(base on radixtree)
                                     # radixtree_uri_with_parameter: match route by uri with parameters
         ssl: 'radixtree_sni'        # radixtree_sni: match route by SNI(base on radixtree)
-      
+
       {{- $proxy_mode := "" }}
       {{- if and .Values.service.stream.enabled .Values.service.http.enabled }}
         {{- $proxy_mode = "http&stream" }}
@@ -209,17 +221,17 @@ data:
         {{- if and .Values.apisix.ssl.enabled .Values.apisix.ssl.fallbackSNI }}
         fallback_sni: {{ .Values.apisix.ssl.fallbackSNI | quote }}
         {{- end }}
-      {{- $useTraditionalYaml := and (eq (include "apisix.deployment.role" $) "traditional") (eq .Values.apisix.deployment.role_traditional.config_provider "yaml") }}
+      {{- $useTraditionalYaml := and (eq (include "apisix.deployment.role" $) "traditional") (eq (include "apisix.deployment.configProvider" $) "yaml") }}
       {{- if $useTraditionalYaml }}
       status:
         ip: {{ default "127.0.0.1" .Values.apisix.status.ip | quote }}
         port: {{ default "7085" (.Values.apisix.status.port | toString) }}
       {{- end}}
 
-      {{ if .Values.apisix.trustedAddresses }}
+      {{- if .Values.apisix.trustedAddresses }}
       trusted_addresses:
       {{- toYaml .Values.apisix.trustedAddresses | nindent 8 }}
-      {{ end }}
+      {{- end }}
 
     nginx_config:    # config for render the template to genarate nginx.conf
       error_log: "{{ .Values.apisix.nginx.logs.errorLog }}"
@@ -343,7 +355,7 @@ data:
     {{- end }}
     {{- if .Values.apisix.customPlugins.enabled }}
     {{- range $plugin := .Values.apisix.customPlugins.plugins }}
-      - {{ $plugin.name }}
+      - {{ $plugin.name | trim | quote }}
     {{- end }}
     {{- end }}
     {{- end }}
@@ -382,7 +394,7 @@ data:
 
       {{- if eq (include "apisix.deployment.role" $) "traditional" }}
       role_traditional:
-        config_provider: {{ default "etcd" .Values.apisix.deployment.role_traditional.config_provider }}
+        config_provider: {{ include "apisix.deployment.configProvider" $ }}
       {{- end }}
 
       {{- if eq (include "apisix.deployment.role" $) "control_plane" }}
@@ -435,11 +447,7 @@ data:
       etcd:
       {{- if .Values.etcd.enabled }}
         host:                          # it's possible to define multiple etcd hosts addresses of the same etcd cluster.
-          {{- if .Values.etcd.fullnameOverride }}
-          - "{{ include "apisix.etcd.auth.scheme" . }}://{{ .Values.etcd.fullnameOverride }}:{{ .Values.etcd.service.port }}"
-          {{- else }}
-          - "{{ include "apisix.etcd.auth.scheme" . }}://{{ .Release.Name }}-etcd.{{ .Release.Namespace }}.svc.{{ .Values.etcd.clusterDomain }}:{{ .Values.etcd.service.port }}"
-          {{- end}}
+          - "{{ include "apisix.etcd.auth.scheme" . }}://{{ include "apisix.etcd.serviceHost" . }}:{{ .Values.etcd.service.port }}"
       {{- else }}
         host:                          # it's possible to define multiple etcd hosts addresses of the same etcd cluster.
           {{- range $value := .Values.externalEtcd.host }}
@@ -470,4 +478,7 @@ data:
         {{- end }}
       {{- end }}
       {{- end }}
-     
+
+{{- /* Keep the legacy ConfigMap bytes used by the Deployment checksum. */ -}}
+{{- end -}}
+{{ include "apisix.renderPlanes" (dict "template" "apisix.configmap" "root" .) }}

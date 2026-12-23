@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+etcd:
+  auth:
+    token:
+      enabled: false
+apisix:
+  deployment:
+    mode: decoupled
+    composition:
+      enabled: true
+  admin:
+    serviceName: 'true'

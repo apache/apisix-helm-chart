@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: Apache-2.0
+etcd:
+  auth:
+    token:
+      enabled: false
+apisix:
+  fullCustomConfig:
+    enabled: true
+    config:
+      deployment:
+        role: traditional
+        admin:
+          admin_key:
+            - name: admin
+              key: '${{ "{{" }}APISIX_ADMIN_KEY{{ "}}" }}'
+              role: admin
+      apisix:
+        node_listen:
+          - 9080
+        enable_admin: true
+  admin:
+    credentials:
+      secretName: existing-admin-credentials
+      secretAdminKey: admin
+      secretViewerKey: viewer

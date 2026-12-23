@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: APISIX container envFrom
+templates:
+  - "*.yaml"
+tests:
+  - it: omits envFrom by default
+    template: deployment.yaml
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].envFrom
+  - it: preserves source order and options alongside explicit environment variables
+    template: deployment.yaml
+    set:
+      extraEnvFrom:
+        - configMapRef:
+            name: apisix-settings
+            optional: false
+        - prefix: APP_
+          secretRef:
+            name: apisix-secrets
+            optional: true
+      extraEnvVars:
+        - name: LOG_LEVEL
+          value: info
+      extraContainers:
+        - name: sidecar
+          image: busybox
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].envFrom
+          value:
+            - configMapRef:
+                name: apisix-settings
+                optional: false
+            - prefix: APP_
+              secretRef:
+                name: apisix-secrets
+                optional: true
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: LOG_LEVEL
+            value: info
+      - equal:
+          path: spec.template.spec.containers[1].name
+          value: sidecar
+      - notExists:
+          path: spec.template.spec.containers[1].envFrom
+      - equal:
+          path: spec.template.spec.initContainers[0].name
+          value: wait-etcd
+      - notExists:
+          path: spec.template.spec.initContainers[0].envFrom
+  - it: renders envFrom on the APISIX container in a DaemonSet
+    template: deployment.yaml
+    set:
+      useDaemonSet: true
+      extraEnvFrom:
+        - secretRef:
+            name: apisix-secrets
+    asserts:
+      - isKind:
+          of: DaemonSet
+      - equal:
+          path: spec.template.spec.containers[0].envFrom
+          value:
+            - secretRef:
+                name: apisix-secrets
