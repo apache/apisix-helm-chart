@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: APISIX ingress controller extra environment
+templates:
+  - "*.yaml"
+release:
+  name: ingress-test
+tests:
+  - it: adds extra env and envFrom only to the manager container
+    template: deployment.yaml
+    set:
+      deployment.extraEnvVars:
+        - name: TZ
+          value: Europe/Berlin
+        - name: RELEASE
+          value: "{{ .Release.Name }}"
+        - name: TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: controller-token
+              key: token
+      deployment.extraEnvFrom:
+        - secretRef:
+            name: ingress-controller-env
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: TZ
+            value: Europe/Berlin
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: RELEASE
+            value: ingress-test
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: TOKEN
+            valueFrom:
+              secretKeyRef:
+                name: controller-token
+                key: token
+      - equal:
+          path: spec.template.spec.containers[0].envFrom
+          value:
+            - secretRef:
+                name: ingress-controller-env
+      - equal:
+          path: spec.template.spec.containers[1].name
+          value: adc-server
+      - notContains:
+          path: spec.template.spec.containers[1].env
+          content:
+            name: TZ
+            value: Europe/Berlin
+      - notContains:
+          path: spec.template.spec.containers[1].env
+          content:
+            name: RELEASE
+            value: ingress-test
+      - notExists:
+          path: spec.template.spec.containers[1].envFrom
+  - it: renders no envFrom by default
+    template: deployment.yaml
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].envFrom
+  - it: refuses to override a variable the chart sets
+    template: deployment.yaml
+    set:
+      deployment.extraEnvVars:
+        - name: ADC_SERVER_URL
+          value: http://127.0.0.1:3000
+    asserts:
+      - failedTemplate:
+          errorMessage: deployment.extraEnvVars cannot set ADC_SERVER_URL, the chart sets it for the controller
+  - it: refuses a reserved name produced by a template
+    template: deployment.yaml
+    set:
+      deployment.extraEnvVars:
+        - name: '{{ print "POD_NAME" }}'
+          value: repeat-name
+    asserts:
+      - failedTemplate:
+          errorMessage: deployment.extraEnvVars cannot set POD_NAME, the chart sets it for the controller
