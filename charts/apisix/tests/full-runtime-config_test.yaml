@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: Apache-2.0
+suite: APISIX full runtime configuration sources
+templates:
+  - configmap.yaml
+  - deployment.yaml
+set:
+  etcd.enabled: false
+  apisix.fullCustomConfig.enabled: true
+tests:
+  - it: accepts legacy empty inline configuration
+    template: configmap.yaml
+    asserts:
+      - isKind:
+          of: ConfigMap
+  - it: preserves literals without executing Helm templates
+    set:
+      apisix.fullCustomConfig.configString: |
+        apisix:
+          node_listen: 19080
+        deployment:
+          role: data_plane
+        # {{ .Release.Name }}
+    template: configmap.yaml
+    asserts:
+      - equal:
+          path: data["config.yaml"]
+          parse: yaml
+          innerPath: deployment.role
+          value: data_plane
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: '# \{\{ \.Release\.Name \}\}'
+  - it: renders a required external key and the revision offline
+    set:
+      apisix.fullCustomConfig.existingConfigMap: external
+      apisix.fullCustomConfig.revision: v2
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: configmap.yaml
+      - equal:
+          path: spec.template.metadata.annotations["checksum/config"]
+          value: v2
+        template: deployment.yaml
+      - equal:
+          path: spec.template.spec.volumes[?(@.name == "apisix-config")].configMap
+          value:
+            name: external
+            items: [{key: config.yaml, path: config.yaml}]
+        template: deployment.yaml
+  - it: rejects conflicting sources
+    set:
+      apisix.fullCustomConfig.configString: 'apisix: {}'
+      apisix.fullCustomConfig.existingConfigMap: external
+    template: configmap.yaml
+    asserts:
+      - failedTemplate:
+          errorPattern: 'choose exactly one'
+  - it: rejects explicitly configured public Admin keys in literal mode
+    set:
+      apisix.fullCustomConfig.configString: 'key: edd1c9f034335f136f87ad84b625c8f1'
+    template: deployment.yaml
+    asserts:
+      - failedTemplate:
+          errorPattern: 'fullCustomConfig.configString contains a publicly known default Admin API key'

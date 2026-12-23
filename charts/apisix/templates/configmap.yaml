@@ -20,6 +20,14 @@
 {{- include "apisix.dataEncryption.validate" $root }}
 {{- include "apisix.admin.credentials.validate" $root }}
 {{- include "apisix.ingressController.validate" $root }}
+{{- $custom := .Values.apisix.fullCustomConfig -}}
+{{- if and (not $custom.enabled) (or $custom.existingConfigMap $custom.configString) -}}
+{{- fail "fullCustomConfig.enabled=true is required for external or literal runtime configuration" -}}
+{{- end -}}
+{{- if and $custom.enabled (gt (add (ternary 1 0 (not (empty $custom.existingConfigMap))) (ternary 1 0 (not (empty $custom.configString))) (ternary 1 0 (not (empty $custom.config)))) 1) -}}
+{{- fail "fullCustomConfig: choose exactly one of config, configString and existingConfigMap" -}}
+{{- end -}}
+{{- if not (and $custom.enabled $custom.existingConfigMap) }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -44,6 +52,9 @@ data:
     # limitations under the License.
     #
     {{- if .Values.apisix.fullCustomConfig.enabled }}
+    {{- if .Values.apisix.fullCustomConfig.configString }}
+    {{- .Values.apisix.fullCustomConfig.configString | nindent 4 }}
+    {{- else }}
     {{- range $key, $value := .Values.apisix.fullCustomConfig.config }}
     {{ $key }}:
       {{- include "apisix.tplvalues.render" (dict "value" $value "context" $) | nindent 6 }}
@@ -51,6 +62,7 @@ data:
     {{- /* Helm 4 needs a terminator to preserve a final custom block scalar's trailing newline. */}}
     {{- if semverCompare ">=4.0.0-0" .Capabilities.HelmVersion.Version }}
     # End of custom configuration.
+    {{- end }}
     {{- end }}
     {{- else }}
     apisix:    # universal configurations
@@ -480,5 +492,6 @@ data:
       {{- end }}
 
 {{- /* Keep the legacy ConfigMap bytes used by the Deployment checksum. */ -}}
+{{- end -}}
 {{- end -}}
 {{ include "apisix.renderPlanes" (dict "template" "apisix.configmap" "root" .) }}
